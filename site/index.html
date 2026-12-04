@@ -555,6 +555,9 @@ button.kor:hover{background:rgba(var(--cyc),.06)}
 .desk:not(.kfitmode) .kgrid > [data-zk="equity"]{order:7}
 .desk:not(.kfitmode) .kgrid > [data-zk="heat"]{order:8}
 .desk:not(.kfitmode) .kgrid > [data-zk="pos"]{order:4}
+.kcm{display:flex;gap:4px;margin-right:6px}
+.kcm .kcml[aria-pressed="false"]{color:var(--k-dn);border-color:rgba(var(--dnc),.6)}
+.kcm .kcml[aria-pressed="true"]{background:var(--k-dn);border-color:var(--k-dn);color:#fff}
 
 @media (max-width:760px){
   .prof{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -752,6 +755,7 @@ button.kor:hover{background:rgba(var(--cyc),.06)}
 <script>window.LIVE={every:60};if(!location.hash)location.hash="desk";</script>
 <script src="data.js"></script>
 <script src="wl.js"></script>
+<script src="intraday.js"></script>
 <script src="app.js"></script>
 <script>
 (function () {

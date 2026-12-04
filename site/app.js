@@ -990,6 +990,38 @@
   
   function eqRange() { if (dProf() === 'watchlist') return get('srd-wl-range', 'ALL'); var r = get('srd-plr', '1Y'); return r === 'custom' ? '1Y' : r.toUpperCase(); }
   function eqCut(r, d) { var t = new Date(d + 'T00:00:00Z'), m = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12, '2Y': 24, '5Y': 60 }[r]; if (r === '1W') t.setUTCDate(t.getUTCDate() - 7); else if (m) t.setUTCMonth(t.getUTCMonth() - m); else return ''; return t.toISOString().slice(0, 10); }
+  
+  var SESS = { US: { tz: 'America/New_York', n: 78, ticks: [[0, '9:30'], [18, '11:00'], [36, '12:30'], [54, '14:00'], [72, '15:30']] }, HK: { tz: 'Asia/Hong_Kong', n: 66, gap: 30, ticks: [[0, '9:30'], [18, '11:00'], [30, '13:00'], [48, '14:30'], [66, '16:00']] } };
+  function idOf(t) {
+    var r = window.ID && ID.t && ID.t[t]; if (!r) return null; var S = SESS[r.x] || SESS.US, n = new Date();
+    var day = new Intl.DateTimeFormat('en-CA', { timeZone: S.tz }).format(n), hm = new Intl.DateTimeFormat('en-GB', { timeZone: S.tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'), mn = +hm[0] * 60 + +hm[1];
+    if (r.d !== day || mn < 570 || mn >= 960) return null;
+    if (!r._b) { r._b = []; for (var i = 0; i + 10 <= r.b.length; i += 10) { var v = []; for (var k = 2; k < 10; k += 2) v.push(r.lo + (r.hi - r.lo) * parseInt(r.b.substr(i + k, 2), 36) / 1295); r._b.push({ s: parseInt(r.b.substr(i, 2), 36), o: v[0], h: v[1], l: v[2], c: v[3] }); } }
+    return { r: r, S: S, b: r._b };
+  }
+  function chartMode(t) { return get('srd-desk-cm', 'D') === 'L' && idOf(t) ? 'L' : 'D'; }
+  function modeBtns(box, t) {
+    box.textContent = ''; var live = !!idOf(t), m = chartMode(t);
+    [['D', 'DAILY']].concat(live ? [['L', 'LIVE']] : []).forEach(function (z) { var b = dk('button', z[0] === 'L' ? 'kcml' : '', z[1]); b.type = 'button'; b.setAttribute('aria-pressed', m === z[0]); b.addEventListener('click', function (e) { e.stopPropagation(); put('srd-desk-cm', z[0]); if (DESK.ui) DESK.ui.sel.forEach(function (o) { o.f(); }); }); box.appendChild(b); });
+  }
+  function liveSvg(cbox, selR, L) {
+    cbox.textContent = ''; var W2 = cbox.clientWidth, H2 = cbox.clientHeight, PR = 62, PB = 18; if (W2 < 80 || H2 < 40) return;
+    var B = L.b, N = L.S.n, pc = L.r.pc, vals = [];
+    B.forEach(function (b) { vals.push(b.h, b.l); }); if (num(pc)) vals.push(pc);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals); if (num(selR.ec) && selR.ec >= lo - (hi - lo) * 0.25 && selR.ec <= hi + (hi - lo) * 0.25) { lo = Math.min(lo, selR.ec); hi = Math.max(hi, selR.ec); }
+    var pad = (hi - lo) * 0.06 || hi * 0.002; lo -= pad; hi += pad;
+    var sw = (W2 - PR - 12) / N, X = function (i) { return 6 + (i + 0.5) * sw; }, Y = function (v) { return 10 + (hi - v) * (H2 - PB - 20) / (hi - lo); };
+    var s2 = svgEl('svg', { width: W2, height: H2, viewBox: '0 0 ' + W2 + ' ' + H2, role: 'img', 'aria-label': selR.t + ' today in 5-minute bars, last ' + px(B[B.length - 1].c) });
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) { var v = hi - f * (hi - lo), yy = Y(v); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: yy, y2: yy, 'class': 'kgl' })); s2.appendChild(svgText({ x: W2 - PR + 8, y: yy + 4, 'class': 'kax' }, px(v))); });
+    L.S.ticks.forEach(function (k) { var x = Math.min(W2 - PR - 14, Math.max(14, 6 + k[0] * sw)); s2.appendChild(svgEl('line', { x1: 6 + k[0] * sw, x2: 6 + k[0] * sw, y1: 10, y2: H2 - PB, 'class': 'kgl' })); s2.appendChild(svgText({ x: x, y: H2 - 4, 'text-anchor': 'middle', 'class': 'kax' }, k[1])); });
+    if (L.S.gap) s2.appendChild(svgEl('line', { x1: 6 + L.S.gap * sw, x2: 6 + L.S.gap * sw, y1: 10, y2: H2 - PB, 'class': 'kentry' }));
+    if (num(pc)) { var py = Y(pc); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: py, y2: py, 'class': 'kzero' })); s2.appendChild(svgText({ x: 8, y: py - 5, 'class': 'kax' }, 'PREV CLOSE ' + px(pc))); }
+    if (num(selR.ec) && selR.ec >= lo && selR.ec <= hi) { var ey = Y(selR.ec); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: ey, y2: ey, 'class': 'kentry' })); s2.appendChild(svgText({ x: W2 - PR - 6, y: ey - 5, 'text-anchor': 'end', 'class': 'kax gold' }, 'ENTRY ' + px(selR.ec))); }
+    var bw = Math.max(1.5, Math.min(8, sw * 0.62));
+    B.forEach(function (b) { var up = b.c >= b.o, cls = up ? 'kcu' : 'kcd', x = X(b.s); s2.appendChild(svgEl('rect', { x: x - 0.6, y: Y(b.h), width: 1.2, height: Math.max(1, Y(b.l) - Y(b.h)), 'class': cls })); s2.appendChild(svgEl('rect', { x: x - bw / 2, y: Math.min(Y(b.o), Y(b.c)), width: bw, height: Math.max(1.5, Math.abs(Y(b.o) - Y(b.c))), rx: 1, 'class': cls })); });
+    var lc = B[B.length - 1].c, ly = Y(lc); s2.appendChild(svgEl('line', { x1: X(B[B.length - 1].s), x2: W2 - PR, y1: ly, y2: ly, 'class': 'kgl' })); s2.appendChild(svgEl('rect', { x: W2 - PR + 2, y: ly - 9, width: PR - 4, height: 18, rx: 3, 'class': 'klast' })); s2.appendChild(svgText({ x: W2 - PR + 8, y: ly + 4, 'class': 'kbt' }, px(lc)));
+    cbox.appendChild(s2);
+  }
   function updAt() {
     var W = dProf() === 'watchlist' ? window.WL : null, t = W ? W.at : Date.parse(SNAP.at || ''); if (!t) return '';
     var d = new Date(t), n = new Date(), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -1349,14 +1381,14 @@
 
     
     var ch = dk('section', 'kp kch'), chh = dk('header', 'kph'), chT = dk('h3', '', ''), ctl = dk('div', 'kctl');
-    stepBtns(ctl); chh.appendChild(chT); chh.appendChild(ctl); ch.appendChild(chh); if (H.length <= 10) ch.appendChild(chipRow(false));
+    var cm1 = dk('span', 'kcm'); ctl.appendChild(cm1); stepBtns(ctl); chh.appendChild(chT); chh.appendChild(ctl); ch.appendChild(chh); if (H.length <= 10) ch.appendChild(chipRow(false));
     var info = dk('div', 'kinfo'), cbox = dk('div', 'kbox'); ch.appendChild(info); ch.appendChild(cbox);
     function chart1() {
       var selR = ALL.filter(function (r) { return r.t === DESK.sel; })[0]; info.textContent = ''; cbox.textContent = '';
-      if (!selR) { chT.textContent = 'CHART'; return; }
-      chT.textContent = selR.t + ' · ' + nameF(selR).toUpperCase() + (selR.xd ? ' · SOLD' : '');
+      if (!selR) { chT.textContent = 'CHART'; cm1.textContent = ''; return; }
+      chT.textContent = selR.t + ' · ' + nameF(selR).toUpperCase() + (selR.xd ? ' · SOLD' : ''); modeBtns(cm1, selR.t);
       var x = WM ? { cl: closesOf(selR.t) } : sxGet(selR.t); if (!x || !x.cl || x.cl.length < 6) { cbox.appendChild(dk('p', 'kmuted', 'No chart stored')); return; }
-      var cl = x.cl.slice(WM ? -Math.max(60, Math.min(250, (daysF(selR.d) || 0) + 15)) : -60); while (cl.length > 2 && cl[0] === null) cl.shift(); stockInfo(info, selR, x, cl); stockSvg(cbox, selR, cl);
+      var cl = x.cl.slice(WM ? -Math.max(60, Math.min(250, (daysF(selR.d) || 0) + 15)) : -60); while (cl.length > 2 && cl[0] === null) cl.shift(); stockInfo(info, selR, x, cl); if (chartMode(selR.t) === 'L') liveSvg(cbox, selR, idOf(selR.t)); else stockSvg(cbox, selR, cl);
     }
     ui.sel.push({ f: chart1 });
     g.appendChild(ch); zoomable(ch, 'chart');
@@ -1461,15 +1493,15 @@
     };
     ui.views.chart = function (body, Z) {
       var v = dk('div', 'kzv'), top = dk('div', 'kzrow'), ctl2 = dk('div', 'kctl'); body.appendChild(v);
-      top.appendChild(chipRow(true)); stepBtns(ctl2); top.appendChild(ctl2); v.appendChild(top);
+      top.appendChild(chipRow(true)); var cm2 = dk('span', 'kcm'); ctl2.appendChild(cm2); stepBtns(ctl2); top.appendChild(ctl2); v.appendChild(top);
       var f = dk('div', 'kzf'), cb = dk('div', 'kbox'); v.appendChild(f); v.appendChild(cb);
       function d2() {
         var selR = ALL.filter(function (r) { return r.t === DESK.sel; })[0]; f.textContent = ''; cb.textContent = ''; if (!selR) return;
-        Z.title.textContent = selR.t + ' · ' + nameF(selR).toUpperCase() + (selR.xd ? ' · SOLD' : '');
+        Z.title.textContent = selR.t + ' · ' + nameF(selR).toUpperCase() + (selR.xd ? ' · SOLD' : ''); modeBtns(cm2, selR.t);
         var x = WM ? { cl: closesOf(selR.t) } : sxGet(selR.t), g0 = gainOf(selR), sp0 = spOf(selR), dh = daysF(selR.d, selR.xd || LAST);
         [['RETURN', sgn(g0, 2), g0 >= 0 ? 'up' : 'dn'], ['S&P 500 SAME DAYS', sgn(sp0, 1), 'vi'], ['AHEAD', sp0 === null ? '–' : sgn(g0 - sp0, 1), g0 - sp0 >= 0 ? 'gold' : 'dn'], ['ENTRY', px(selR.ec), ''], [selR.xd ? 'SOLD AT' : 'LAST', px(selR.xd ? selR.xc : selR.c), ''], ['DAYS HELD', dh === null ? '–' : String(dh), ''], WM ? ['SHARES', selR.sh.toLocaleString('en-US'), ''] : ['TARGET', x && num(x.tp) ? px(x.tp) : '–', ''], WM ? ['VALUE', usd0(selR.sh * selR.fx * selR.c), 'gold'] : ['FAIR VALUE', x && num(x.fv) ? px(x.fv) : '–', '']].forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); f.appendChild(d); });
         if (!x || !x.cl || x.cl.length < 6) { cb.appendChild(dk('p', 'kmuted', 'No chart stored')); return; }
-        var cl2 = x.cl.slice(WM ? -Math.max(120, (daysF(selR.d) || 0) + 30) : -250); while (cl2.length > 2 && cl2[0] === null) cl2.shift(); stockSvg(cb, selR, cl2);
+        var cl2 = x.cl.slice(WM ? -Math.max(120, (daysF(selR.d) || 0) + 30) : -250); while (cl2.length > 2 && cl2[0] === null) cl2.shift(); if (chartMode(selR.t) === 'L') liveSvg(cb, selR, idOf(selR.t)); else stockSvg(cb, selR, cl2);
       }
       ui.sel.push({ f: d2, z: true }); d2();
     };
@@ -1572,6 +1604,11 @@
     s.onload = function () { s.remove(); if (!window.WL || WL.at === was) return; if (!DESK.zoom && !$('p-desk').hidden) renderDesk(); else DESK.stale = 1; };
     s.onerror = function () { s.remove(); };
     document.head.appendChild(s);
+    var s3 = document.createElement('script'), was3 = window.ID && ID.at;
+    s3.src = 'intraday.js?t=' + Date.now();
+    s3.onload = function () { s3.remove(); if (!window.ID || ID.at === was3 || !DESK.ui || $('p-desk').hidden) return; DESK.ui.sel.forEach(function (o) { o.f(); }); };
+    s3.onerror = function () { s3.remove(); };
+    document.head.appendChild(s3);
   }, (window.LIVE.every || 60) * 1000);
   function deskRefit() { clearTimeout(DESK.rz); DESK.rz = setTimeout(function () { if (!$('p-desk').hidden) renderDesk(); }, 140); }
   window.addEventListener('resize', deskRefit); document.addEventListener('fullscreenchange', deskRefit);

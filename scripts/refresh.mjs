@@ -99,6 +99,36 @@ try {
     objs.push(head + rows.join(',') + ']}');
   }
   fs.writeFileSync(OUT, 'var WLS=[' + objs.join(',') + '];');
+  // today's 5-minute bars, regular session only: positions in both lists plus the stocks the scan is holding
+  try {
+    const want = new Map();
+    for (const L of LISTS) for (const p of L.positions) want.set(p.yahoo, p.symbol.split(':')[0]);
+    try {
+      const bk = fs.readFileSync(new URL('../state/book.txt', import.meta.url), 'utf8'), op = (/'open':\[(.*?)\],'closed'/.exec(bk) || [])[1] || '';
+      for (const m of op.matchAll(/'t':'([A-Z0-9.\-]+)'/g)) if (!want.has(m[1])) want.set(m[1], m[1]);
+    } catch (e) { /* no scan state */ }
+    const out = [];
+    for (const [yt, key] of want) {
+      try {
+        await sleep(120);
+        const X = await chart(yt, '1d', '5m'), hk = /\.HK$/.test(yt), off = X.m.gmtoffset || 0;
+        if (!X.B.length) continue;
+        const d = X.B[X.B.length - 1].d, bars = [];
+        for (const b of X.B) {
+          if (b.d !== d) continue;
+          const mn = Math.floor((((b.ts + off) % 86400) + 86400) % 86400 / 60);
+          const slot = hk ? (mn < 720 ? (mn - 570) / 5 : 30 + (mn - 780) / 5) : (mn - 570) / 5;
+          if (slot >= 0 && slot < (hk ? 66 : 78) && Number.isInteger(slot)) bars.push([slot, b.o, b.h, b.l, b.c]);
+        }
+        if (!bars.length) continue;
+        const pc = X.m.chartPreviousClose ?? X.m.previousClose ?? null, all = bars.flatMap((b) => b.slice(1)).filter((v) => v != null);
+        let lo = Math.min(...all), hi = Math.max(...all); if (hi <= lo) hi = lo * 1.0001;
+        const qz = (v) => b36(Math.max(0, Math.min(1295, Math.round((1295 * ((v ?? bars[0][4]) - lo)) / (hi - lo)))));
+        out.push("'" + q(key) + "':{d:'" + d + "',x:'" + (hk ? 'HK' : 'US') + "',pc:" + f(pc) + ',lo:' + lo.toPrecision(8) + ',hi:' + hi.toPrecision(8) + ",b:'" + bars.map((b) => b36(b[0]) + qz(b[1]) + qz(b[2]) + qz(b[3]) + qz(b[4])).join('') + "'}");
+      } catch (e) { /* skip this one */ }
+    }
+    fs.writeFileSync(new URL('../site/intraday.js', import.meta.url), 'var ID={at:' + now + ',t:{' + out.join(',') + '}};');
+  } catch (e) { console.log('::warning::intraday bars skipped'); }
   fs.writeFileSync(new URL('../site/status.json', import.meta.url), JSON.stringify({ at: new Date().toISOString(), estimatedBuyDates: GUESS, tickers: DIAG }, null, 1));
   console.log('prices written', new Date().toISOString());
 } catch (e) {
