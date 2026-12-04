@@ -1043,7 +1043,7 @@
     if (DESK.zoom) {
       
       if (Date.now() - (RT.zAt || 0) < 700) return; RT.zAt = Date.now(); DESK.stale = 1;
-      (DESK.rows || []).forEach(function (r) { var q = RT.q[r.t]; if (q && !r.xd) { r.c = q.px; if (q.pc) r.pc = q.pc; } });
+      rtApply(); (DESK.rows || []).forEach(function (r) { var q = RT.q[r.t]; if (q && !r.xd) { r.c = q.px; if (q.pc) r.pc = q.pc; } });
       if (DESK.ui) DESK.ui.sel.forEach(function (o) { if (o.z) o.f(); });
     } else if (Date.now() - RT.drawAt > 2000) { RT.drawAt = Date.now(); renderDesk(); }
   }
@@ -1417,7 +1417,7 @@
     var tape = dk('div', 'ktape'), tr = dk('div', 'ktrack'), inner = dk('div', 'kinner'), chars = 0;
     for (var rep = 0; rep < 2; rep++) mix.forEach(function (m) {
       if (m.f) { inner.appendChild(dk('span', m.f[1], m.f[0])); if (!rep) chars += m.f[0].length; }
-      else { var a = document.createElement('a'); a.className = 'knews'; a.href = m.n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', m.n.t)); a.appendChild(document.createTextNode(' ' + m.n.h + ' ')); a.appendChild(dk('em', '', (m.n.s ? m.n.s + ' · ' : '') + ago(m.n.ts))); inner.appendChild(a); if (!rep) chars += m.n.h.length + m.n.t.length + 14; }
+      else { var a = document.createElement('a'); a.className = 'knews'; a.href = m.n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', m.n.t)); a.appendChild(dk('time', Date.now() - m.n.ts < 3600e3 ? 'new' : '', ago(m.n.ts))); if (m.n.s) a.appendChild(dk('strong', '', m.n.s)); a.appendChild(document.createTextNode(m.n.h)); inner.appendChild(a); if (!rep) chars += m.n.h.length + m.n.t.length + 14; }
       inner.appendChild(dk('i', '', '·'));
     });
     var dur = Math.max(40, Math.round(chars * 0.16)); inner.style.animationDuration = dur + 's'; inner.style.animationDelay = (-(Date.now() / 1000 % dur)) + 's';
@@ -1495,7 +1495,7 @@
     function newsOf(per, only) { var out = []; if (window.NEWS && NEWS.t) H.forEach(function (q) { if (only && q.t !== only) return; var n = NEWS.t[q.t]; ((n && n[NL]) || []).slice(0, per).forEach(function (it) { out.push({ t: q.t, h: it[0], s: it[1], u: it[2], ts: it[3] }); }); }); return out.sort(function (a, b) { return b.ts - a.ts; }); }
     function newsRows(box, list) {
       box.textContent = ''; if (!list.length) { box.appendChild(dk('p', 'kmuted', 'No headlines in the last three days')); return; }
-      list.forEach(function (n) { var a = document.createElement('a'); a.className = 'knr'; a.href = n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', n.t)); a.appendChild(dk('span', '', n.h)); a.appendChild(dk('em', '', (n.s ? n.s + ' · ' : '') + ago(n.ts))); box.appendChild(a); });
+      list.forEach(function (n) { var a = document.createElement('a'), fresh = Date.now() - n.ts < 3600e3; a.className = 'knr'; a.href = n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', n.t)); var m = dk('div', 'knm'); m.appendChild(dk('time', fresh ? 'new' : '', ago(n.ts) + ' ago')); if (n.s) m.appendChild(dk('strong', '', n.s)); a.appendChild(m); a.appendChild(dk('span', '', n.h)); box.appendChild(a); });
     }
     function langBtn(host) { var b = dk('button', 'knl', NL === 'zh' ? '中文' : 'EN'); b.type = 'button'; b.title = 'Headline language'; b.addEventListener('click', function (e) { e.stopPropagation(); put('srd-news-lang', NL === 'zh' ? 'en' : 'zh'); NL = get('srd-news-lang', 'en'); if (DESK.zoom) { DESK.stale = 1; if (DESK.ui && DESK.ui.newsZ) DESK.ui.newsZ(); } else renderDesk(); }); host.appendChild(b); return b; }
     if (WM) {
@@ -1631,11 +1631,15 @@
       sv.appendChild(svgEl('circle', { cx: X(A.length - 1), cy: Y(A[A.length - 1]), r: 4, 'class': 'kdot' })); box.appendChild(sv);
     }
     if (WM) {
-      ui.views.wltable = function (body) { var pn = dk('div', 'panel'); body.appendChild(pn); renderWatchlist(pn); };
+      
+      function liveTable(pn) { var sc = pn.closest('.kzb'), y = sc ? sc.scrollTop : 0, sx = pn.querySelector('.tablewrap, .tw'), x = sx ? sx.scrollLeft : 0; pn.textContent = ''; renderWatchlist(pn); if (sc) sc.scrollTop = y; sx = pn.querySelector('.tablewrap, .tw'); if (sx) sx.scrollLeft = x; }
+      ui.views.wltable = function (body) { var pn = dk('div', 'panel'); body.appendChild(pn); renderWatchlist(pn); ui.sel.push({ f: function () { liveTable(pn); }, z: true }); };
       ui.views.wlweights = function (body) {
         var v = dk('div', 'kzw'), pb = dk('div', 'kbox kpie'), pn = dk('div', 'panel'); v.appendChild(pb); v.appendChild(pn); body.appendChild(v); renderWatchlist(pn);
-        var W = pb.clientWidth, Hh = pb.clientHeight; if (W < 120 || Hh < 120) return;
-        var L = WM.hold.map(function (r) { return { t: r.t, v: r.sh * r.fx * r.c, g: (r.c / r.ec - 1) * 100 }; }).sort(function (a, b) { return b.v - a.v; }), tot = L.reduce(function (a, x) { return a + x.v; }, 0);
+        ui.sel.push({ f: function () { liveTable(pn); pie(); }, z: true }); pie();
+        function pie() {
+        pb.textContent = ''; var W = pb.clientWidth, Hh = pb.clientHeight; if (W < 120 || Hh < 120) return;
+        var L = (wlModel() || WM).hold.map(function (r) { return { t: r.t, v: r.sh * r.fx * r.c, g: (r.c / r.ec - 1) * 100 }; }).sort(function (a, b) { return b.v - a.v; }), tot = L.reduce(function (a, x) { return a + x.v; }, 0);
         var cx = W / 2, cy = Hh / 2, Ro = Math.max(40, Math.min(W / 2 - 62, Hh / 2 - 22)), Ri = Ro * 0.6, a = -Math.PI / 2;
         var sv = svgEl('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': 'Weights of ' + L.length + ' positions; largest ' + L[0].t + ' ' + (L[0].v / tot * 100).toFixed(1) + '%' });
         L.forEach(function (x, i) {
@@ -1647,6 +1651,7 @@
         });
         sv.appendChild(svgText({ x: cx, y: cy - 2, 'text-anchor': 'middle', 'class': 'kpc' }, usd0(tot))); sv.appendChild(svgText({ x: cx, y: cy + 16, 'text-anchor': 'middle', 'class': 'kax' }, L.length + ' POSITIONS'));
         pb.appendChild(sv);
+        }
       };
       ui.views.wlequity = function (body) {
         var v = dk('div', 'kzv'), top = dk('div', 'kzrow'), f = dk('div', 'kzf'), ctl2 = dk('div', 'kctl'), bx = dk('div', 'kbox'), rg = get('srd-wl-range', 'ALL'); body.appendChild(v);
