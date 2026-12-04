@@ -80,17 +80,18 @@ async function news(NAMES) {
   const out = {}, cut = Date.now() - 72 * 3600e3; let ok = 0;
   for (const [key, nm] of Object.entries(NAMES)) {
     if (key === 'SPY') continue;
-    const q = clean(nm) + (/^\d+$/.test(key) ? '' : ' stock');
+    const q0 = clean(nm), JUNK = /stock price|quotes? (&|and)|price today|price history|historical|price chart|stock quote|期貨|報價|股價走勢|即時股價|futures/i;
     for (const [lg, par] of [['en', 'hl=en-US&gl=US&ceid=US:en'], ['zh', 'hl=zh-HK&gl=HK&ceid=HK:zh-Hant']]) {
       try {
         await sleep(150);
+        const q = q0 + (lg === 'zh' ? ' 股' : /^\d+$/.test(key) ? ' shares' : ' stock');
         const r = await fetch('https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' when:3d') + '&' + par, { headers: { 'User-Agent': UA } });
         if (!r.ok) continue;
         const xml = await r.text(), items = [];
         for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
           const it = m[1], g = (tag) => { const z = new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>').exec(it); return z ? dec(z[1]) : ''; };
           const src = g('source'), ts = Date.parse(g('pubDate')); let h = g('title'); if (src && h.endsWith(' - ' + src)) h = h.slice(0, -(src.length + 3));
-          if (h && ts > cut) items.push([h.slice(0, 160), src.slice(0, 40), g('link'), ts]);
+          if (h && ts > cut && !JUNK.test(h)) items.push([h.slice(0, 160), src.slice(0, 40), g('link'), ts]);
           if (items.length >= 3) break;
         }
         if (items.length) { (out[key] = out[key] || {})[lg] = items; ok++; }
