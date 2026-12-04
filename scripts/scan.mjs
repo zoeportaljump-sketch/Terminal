@@ -64,6 +64,16 @@ try {
     fs.writeFileSync('site/data.js', data);
     fs.writeFileSync('state/scan.json', JSON.stringify({ ...res, source: 'github' }, null, 1));
     say('saved, data as of ' + asof);
+    // which stocks the page is holding with its default settings, so the price refresh can quote them
+    try {
+      const pg = await ctx.newPage();
+      await pg.route('**/*', (r) => (r.request().url().startsWith('file:') ? r.continue() : r.abort()));
+      await pg.goto(new URL('../site/index.html', import.meta.url).href);
+      await pg.waitForFunction(() => window.PLPOS && document.querySelector('.kmv b'), null, { timeout: 30000 });
+      const held = await pg.evaluate(() => [...new Set(window.PLPOS.map((p) => p.r.t).concat([...document.querySelectorAll('.kmv b')].map((x) => x.textContent)))].filter((t) => /^[A-Z0-9.\-]{1,8}$/.test(t)).sort());
+      if (held.length) fs.writeFileSync('state/held.json', JSON.stringify(held));
+      say('held list ' + held.length);
+    } catch (e) { say('held list skipped'); }
   }
 } catch (e) {
   console.log('::error::scan failed: ' + (e && e.name) + ' ' + String((e && e.message) || '').split('\n')[0].slice(0, 120));

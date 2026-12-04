@@ -102,11 +102,13 @@ try {
   // today's 5-minute bars, regular session only: positions in both lists plus the stocks the scan is holding
   try {
     const want = new Map();
+    want.set('SPY', 'SPY');
     for (const L of LISTS) for (const p of L.positions) want.set(p.yahoo, p.symbol.split(':')[0]);
     try {
       const bk = fs.readFileSync(new URL('../state/book.txt', import.meta.url), 'utf8'), op = (/'open':\[(.*?)\],'closed'/.exec(bk) || [])[1] || '';
       for (const m of op.matchAll(/'t':'([A-Z0-9.\-]+)'/g)) if (!want.has(m[1])) want.set(m[1], m[1]);
     } catch (e) { /* no scan state */ }
+    try { for (const t of JSON.parse(fs.readFileSync(new URL('../state/held.json', import.meta.url), 'utf8'))) if (!want.has(t)) want.set(t, t); } catch (e) { /* no list yet */ }
     const out = [];
     for (const [yt, key] of want) {
       try {

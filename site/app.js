@@ -814,7 +814,7 @@
       dpos[d] = rowsD;
       ser.push({ d: d, v: eq }); day[d] = eq - prevEq; var k = d.slice(0, 7); if (!by[k]) by[k] = { v: 0, n: 0, s: prevEq }; by[k].v += eq - prevEq; by[k].n += dn[d] || 0; prevEq = eq;
     });
-    pos.forEach(function (p) { p.r.usd = p.cf + p.sh * p.r.xp; }); PLSER = ser; PLL = list;
+    pos.forEach(function (p) { p.r.usd = p.cf + p.sh * p.r.xp; }); PLSER = ser; PLL = list; window.PLPOS = pos;
     var finalV = prevEq, keys = Object.keys(by).sort();
     var winM = keys.filter(function (k) { return by[k].v > 0; }).length;
     var mx = keys.reduce(function (a, k) { return Math.max(a, Math.abs(by[k].v)); }, 1), y0 = +keys[0].slice(0, 4), y1 = +keys[keys.length - 1].slice(0, 4);
@@ -1031,7 +1031,7 @@
     cbox.appendChild(s2);
   }
   function updAt() {
-    var W = dProf() === 'watchlist' ? window.WL : null, t = W ? W.at : Date.parse(SNAP.at || ''); if (!t) return '';
+    var W = dProf() === 'watchlist' ? window.WL : null, t = W ? W.at : Math.max(Date.parse(SNAP.at || '') || 0, (window.ID && ID.at) || 0); if (!t) return '';
     var d = new Date(t), n = new Date(), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     return (d.toDateString() === n.toDateString() ? hm : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + ' ' + hm) + (W && W.ext ? ' · ' + W.ext : '');
   }
@@ -1149,16 +1149,25 @@
     root.insertBefore(wrapEl, keepZ);
 
     var WM = dProf() === 'watchlist' ? wlModel() : null, REC = WM ? { hold: WM.hold, sold: [] } : deskRec(), ALL = REC.hold.concat(REC.sold);
-    var ser = WM ? WM.ser : PLSER, last = ser && ser.length ? ser[ser.length - 1] : null, prev = ser && ser.length > 1 ? ser[ser.length - 2] : null;
+    
+    var LQ = function (t) { var r = !WM && window.ID && ID.t && ID.t[t]; if (!r || r.d < LAST) return null; var b = idDec(r.a); if (!b.length) b = idDec(r.r); if (!b.length) b = idDec(r.p); return b.length ? { px: b[b.length - 1].c, pc: r.pc, d: r.d } : null; }, liveD = null;
+    if (!WM) REC.hold = REC.hold.map(function (r) { var q = LQ(r.t); if (!q) return r; var o = {}; for (var k in r) o[k] = r[k]; o.c = q.px; o.pc = num(q.pc) ? q.pc : r.c; o.live = 1; return o; });
+    ALL = REC.hold.concat(REC.sold);
+    var ser = WM ? WM.ser : PLSER;
+    if (!WM && ser && ser.length && window.PLPOS) {
+      var dlt = 0, any = 0; PLPOS.forEach(function (p) { var q = LQ(p.r.t); if (q && num(p.last)) { dlt += p.sh * (q.px - p.last); any = 1; if (!liveD || q.d > liveD) liveD = q.d; } });
+      if (any) { var z0 = ser[ser.length - 1], z1 = {}; for (var k0 in z0) z1[k0] = z0[k0]; z1.v = z0.v + dlt; if (liveD > z0.d) { z1.d = liveD; ser = ser.concat([z1]); } else ser = ser.slice(0, -1).concat([z1]); }
+    }
+    var last = ser && ser.length ? ser[ser.length - 1] : null, prev = ser && ser.length > 1 ? ser[ser.length - 2] : null;
     var closed = (PLL || []).filter(function (r) { return r.sd; }), wins = closed.filter(function (r) { return r.ret > 0; }).length, winR = closed.length ? wins / closed.length * 100 : null;
     if (WM) { closed = WM.hold; wins = WM.hold.filter(function (r) { return r.c >= r.ec; }).length; winR = closed.length ? wins / closed.length * 100 : null; }
-    var spyL = WM ? WM.spy[WM.spy.length - 1] : SPYD.length ? SPYC[SPYD[SPYD.length - 1]] : null, spyP = WM ? WM.spy[WM.spy.length - 2] : SPYD.length > 1 ? SPYC[SPYD[SPYD.length - 2]] : null, spyDay = spyL && spyP ? (spyL / spyP - 1) * 100 : null;
+    var spyL = WM ? WM.spy[WM.spy.length - 1] : SPYD.length ? SPYC[SPYD[SPYD.length - 1]] : null, spyP = WM ? WM.spy[WM.spy.length - 2] : SPYD.length > 1 ? SPYC[SPYD[SPYD.length - 2]] : null, sq = LQ('SPY'); if (sq) { if (sq.d > LAST) spyP = spyL; spyL = sq.px; } var spyDay = spyL && spyP ? (spyL / spyP - 1) * 100 : null;
     function gainOf(r) { return ((r.xd ? r.xc : r.c) / r.ec - 1) * 100; }
-    var spyF = WM ? WM.spyAt : spyAt, daysF = WM ? WM.days : tdays, DATES = WM ? WM.dates : (SNAP.dates || []), CAP0 = WM ? WM.cost : 1e6;
+    var spyF = WM ? WM.spyAt : function (d) { return sq && d > LAST ? sq.px : spyAt(d); }, daysF = WM ? WM.days : tdays, DATES = WM ? WM.dates : (SNAP.dates || []), CAP0 = WM ? WM.cost : 1e6;
     function closesOf(t) { if (WM) return WM.cl[t]; var x0 = sxGet(t); return x0 && x0.cl; }
     function nameF(r) { return r.nm || secName(r.sec); }
     function spOf(r) { var s0 = spyF(r.d), s1 = r.xd ? spyF(r.xd) : spyL; return s0 && s1 ? (s1 / s0 - 1) * 100 : null; }
-    function dayOf(r) { if (WM) return r.pc ? (r.c / r.pc - 1) * 100 : null; var cl = closesOf(r.t); return cl && cl.length > 1 && cl[cl.length - 2] ? (cl[cl.length - 1] / cl[cl.length - 2] - 1) * 100 : null; }
+    function dayOf(r) { if (WM || r.live) return r.pc ? (r.c / r.pc - 1) * 100 : null; var cl = closesOf(r.t); return cl && cl.length > 1 && cl[cl.length - 2] ? (cl[cl.length - 1] / cl[cl.length - 2] - 1) * 100 : null; }
     var H = REC.hold.map(function (r) { var g0 = gainOf(r), sp = spOf(r); return { r: r, t: r.t, g: g0, sp: sp, rel: sp === null ? 0 : g0 - sp, d: daysF(r.d) || 0, day: dayOf(r) }; });
     if (!DESK.sel || !ALL.some(function (r) { return r.t === DESK.sel; })) DESK.sel = REC.hold.length ? REC.hold[0].t : REC.sold.length ? REC.sold[0].t : null;
     var avgOpen = H.length ? H.reduce(function (a, q) { return a + q.g; }, 0) / H.length : null, newToday = REC.hold.filter(function (r) { return r.d === LAST; });
