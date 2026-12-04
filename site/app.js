@@ -1334,8 +1334,8 @@
       sv3.appendChild(svgEl('line', { x1: pL, y1: y0, x2: W3 - pR, y2: y0, 'class': 'kxz' }));
       
       var vOf = function (q) { var r = q.r || {}; if (WM) return r.sh * (r.fx || 1) * r.c; var pp = (window.PLPOS || []).filter(function (p) { return p.r.t === q.t; })[0]; return pp && num(pp.sh) ? pp.sh * (num(r.c) ? r.c : pp.last || 0) : 0; };
-      var VV = H.map(vOf), vt = VV.reduce(function (a, b) { return a + (b > 0 ? b : 0); }, 0), vm = Math.max.apply(null, [0].concat(VV)), rMax = Math.max(6, Math.min(13, H3 / 17));
-      H.map(function (q, i) { return { q: q, w: vt > 0 && VV[i] > 0 ? VV[i] / vt : null, rr: vm > 0 && VV[i] > 0 ? Math.max(3.5, rMax * Math.sqrt(VV[i] / vm)) : 4.5 }; }).sort(function (a, b) { return b.rr - a.rr; }).forEach(function (z) {
+      var VV = H.map(vOf), vt = VV.reduce(function (a, b) { return a + (b > 0 ? b : 0); }, 0), vm = Math.max.apply(null, [0].concat(VV)), rMax = Math.max(6, Math.min(12, H3 / 18));
+      H.map(function (q, i) { return { q: q, w: vt > 0 && VV[i] > 0 ? VV[i] / vt : null, rr: vt > 0 && VV[i] > 0 ? Math.max(3, Math.min(rMax, rMax * Math.sqrt(VV[i] / vt / 0.4))) : 4.5 }; }).sort(function (a, b) { return b.rr - a.rr; }).forEach(function (z) {
         var q = z.q, on = q.t === DESK.sel, c = svgEl('circle', { cx: X3(q.d), cy: Y3(q.g), r: z.rr, 'class': (q.g >= 0 ? 'kpu' : 'kpd') + ' kpick', 'fill-opacity': 0.8 }); c.addEventListener('click', function () { deskSelect(q.t); });
         var tt = svgEl('title', {}); tt.textContent = q.t + ' · ' + sgn(q.g, 1) + (z.w !== null ? ' · ' + (z.w * 100).toFixed(1) + '% of account' : ''); c.appendChild(tt);
         if (on) sv3.appendChild(svgEl('circle', { cx: X3(q.d), cy: Y3(q.g), r: z.rr + 4, 'class': 'kring' }));
