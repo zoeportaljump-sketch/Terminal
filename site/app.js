@@ -982,7 +982,7 @@
     orbit: { title: 'CAPITAL ALLOCATION', view: 'alloc', page: 'alloc' }, today: { title: 'TODAY · HOLDINGS', view: 'today' }, chart: { title: 'CHART', view: 'chart' }, expo: { title: 'EXPOSURE', view: 'expo' }
   };
   
-  var WLZ = { account: { title: 'ACCOUNT · MONTHLY P&L', view: 'wlmonth' }, equity: { title: 'ACCOUNT VALUE vs S&P 500', view: 'wlequity' }, heat: { title: 'POSITIONS', view: 'wltable' }, rank: { title: 'WEIGHTS', view: 'wlweights' }, pos: { title: 'POSITIONS', view: 'wltable' } };
+  var WLZ = { account: { title: 'ACCOUNT · MONTHLY P&L', view: 'wlaccount' }, equity: { title: 'ACCOUNT VALUE vs S&P 500', view: 'wlequity' }, heat: { title: 'POSITIONS', view: 'wltable' }, rank: { title: 'WEIGHTS', view: 'wlweights' }, pos: { title: 'POSITIONS', view: 'wltable' } };
   
   var WLIDS = ['watchlist', 'strategy2'];
   try { Object.defineProperty(window, 'WL', { configurable: true, get: function () { var S = window.WLS; return S ? S[Math.max(0, WLIDS.indexOf(AL && AL.prof))] || S[0] : undefined; } }); } catch (e) {}
@@ -1105,7 +1105,7 @@
   function zPurge() { var u = DESK.ui; if (!u) return; u.btn = u.btn.filter(function (o) { return !o.z; }); u.sel = u.sel.filter(function (o) { return !o.z; }); }
   function zFill() {
     var Z = DESK.zoom; if (!Z) return; var def = zDef(Z.key), p = def.page ? $('p-' + def.page) : null, slot = Z.body;
-    Z.body.className = 'kzb' + (def.cls ? ' ' + def.cls : '');
+    Z.body.className = 'kzb' + (def.cls && !(Z.key === 'account' && !$('p-desk').classList.contains('kfitmode')) ? ' ' + def.cls : '');
     if (p && !Z.mark) { Z.mark = document.createComment('zoom'); p.parentNode.insertBefore(Z.mark, p); }
     if (def.view) { if (p && p.parentNode) p.parentNode.removeChild(p); zPurge(); Z.body.textContent = ''; if (DESK.ui && DESK.ui.views[def.view]) slot = DESK.ui.views[def.view](Z.body, Z) || Z.body; }
     if (p) { if (p.parentNode !== slot) slot.appendChild(p); p.hidden = false; ZPAGE[def.page](); }
@@ -1498,6 +1498,8 @@
         ['1W', '1M', '3M', '6M', '1Y', 'ALL'].forEach(function (r) { var b = dk('button', '', r); b.type = 'button'; b.addEventListener('click', function () { rg = r; put('srd-wl-range', r); draw(); }); ctl2.appendChild(b); });
         top.appendChild(f); top.appendChild(ctl2); v.appendChild(top); v.appendChild(bx); draw();
       };
+      
+      ui.views.wlaccount = function (body, Z) { if (!root.classList.contains('kfitmode')) ui.views.wlequity(body, Z); ui.views.wlmonth(body, Z); };
       ui.views.wlmonth = function (body) {
         var v = dk('div', 'kzv kzflow'), mBase = last ? sinceBase(last.d.slice(0, 7) + '-01') : null; body.appendChild(v);
         zfacts(v, [['ACCOUNT VALUE', usd0(WM.val), ''], ['CAPITAL (EST.)', usd0(WM.cost), ''], ['TOTAL GAIN', (WM.val >= WM.cost ? '+' : '-') + usd0(Math.abs(WM.val - WM.cost)), WM.val >= WM.cost ? 'up' : 'dn'], ['RETURN', sgn((WM.val / WM.cost - 1) * 100), WM.val >= WM.cost ? 'up' : 'dn'], ['THIS MONTH', mBase ? (last.v >= mBase.v ? '+' : '-') + usd0(Math.abs(last.v - mBase.v)) : '–', mBase && last.v >= mBase.v ? 'up' : 'dn']]);
