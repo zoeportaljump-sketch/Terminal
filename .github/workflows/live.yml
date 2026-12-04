@@ -38,7 +38,7 @@ jobs:
               # keep the prices already published
               git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:wl.js > site/wl.js && git show FETCH_HEAD:intraday.js > site/intraday.js || true
             fi
-            sum=$(cat site/*.js site/index.html | sed -E 's/at:[0-9]+//g' | md5sum | cut -c1-12)
+            sum=$(cat site/*.js site/index.html | md5sum | cut -c1-12)
             if [ "$sum" != "$last" ]; then
               pub="$RUNNER_TEMP/pub"; rm -rf "$pub"; cp -r site "$pub"; cd "$pub"
               touch .nojekyll

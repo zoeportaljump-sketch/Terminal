@@ -1604,7 +1604,7 @@
     requestAnimationFrame(frame);
   }
   
-  if (window.LIVE) setInterval(function () {
+  function livePoll() {
     if (document.hidden) return;
     if (DESK.stale && !DESK.zoom && !$('p-desk').hidden) { DESK.stale = 0; renderDesk(); }
     var s = document.createElement('script'), was = window.WL && WL.at;
@@ -1617,7 +1617,10 @@
     s3.onload = function () { s3.remove(); if (!window.ID || ID.at === was3 || !DESK.ui || $('p-desk').hidden) return; DESK.ui.sel.forEach(function (o) { o.f(); }); };
     s3.onerror = function () { s3.remove(); };
     document.head.appendChild(s3);
-  }, (window.LIVE.every || 60) * 1000);
+    
+    if (window.fetch) fetch('data.js?t=' + Date.now()).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = /'at':'([^']+)'/.exec(t); if (m && SNAP.at && m[1] !== SNAP.at && !DESK.zoom) location.reload(); }).catch(function () {});
+  }
+  if (window.LIVE) { setInterval(livePoll, (window.LIVE.every || 60) * 1000); document.addEventListener('visibilitychange', function () { if (!document.hidden) livePoll(); }); window.addEventListener('pageshow', function (e) { if (e.persisted) livePoll(); }); }
   function deskRefit() { clearTimeout(DESK.rz); DESK.rz = setTimeout(function () { if (!$('p-desk').hidden) renderDesk(); }, 140); }
   window.addEventListener('resize', deskRefit); document.addEventListener('fullscreenchange', deskRefit);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('p-desk').hidden) deskRefit(); });
