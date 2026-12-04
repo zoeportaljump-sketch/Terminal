@@ -987,6 +987,11 @@
   var WLIDS = ['watchlist', 'strategy2'];
   try { Object.defineProperty(window, 'WL', { configurable: true, get: function () { var S = window.WLS; return S ? S[Math.max(0, WLIDS.indexOf(AL && AL.prof))] || S[0] : undefined; } }); } catch (e) {}
   function wlName() { return (window.WL && WL.name) || 'Positions'; }
+  function updAt() {
+    var W = dProf() === 'watchlist' ? window.WL : null, t = W ? W.at : Date.parse(SNAP.at || ''); if (!t) return '';
+    var d = new Date(t), n = new Date(), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return (d.toDateString() === n.toDateString() ? hm : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + ' ' + hm) + (W && W.ext ? ' · ' + W.ext : '');
+  }
   function dProf() { return window.WL && WLIDS.indexOf(AL.prof) >= 0 ? 'watchlist' : 'core-satellite'; }
   function zDef(key) { return (dProf() === 'watchlist' && WLZ[key]) || ZOOMS[key]; }
   function wlModel() {
@@ -1214,7 +1219,7 @@
     stat('HOLDING', String(REC.hold.length), 'cy', newToday.length + ' new today');
     hd.appendChild(st);
     var ck = dk('div', 'kclock'), ckT = dk('b', '', '--:--:--'), ckS = dk('span', '', ''), mk = dk('span', 'kmkt', '');
-    ck.appendChild(ckT); ck.appendChild(ckS); ck.appendChild(mk); if (window.LIVE && window.WL) ck.appendChild(dk('span', 'kpx', 'PRICES ' + new Date(WL.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (WL.ext ? ' · ' + WL.ext : ''))); hd.appendChild(ck); wrapEl.appendChild(hd);
+    ck.appendChild(ckT); ck.appendChild(ckS); ck.appendChild(mk); hd.appendChild(ck); wrapEl.appendChild(hd);
     function tick() {
       var n = new Date(), f = function (tz, o) { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: tz }, o)).format(n); };
       ckT.textContent = f('America/New_York', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' NY';
@@ -1236,20 +1241,20 @@
     var tape = dk('div', 'ktape'), tr = dk('div', 'ktrack'), inner = dk('div', 'kinner');
     for (var rep = 0; rep < 2; rep++) feed.forEach(function (f) { inner.appendChild(dk('span', f[1], f[0])); inner.appendChild(dk('i', '', '·')); });
     inner.style.animationDuration = Math.max(40, feed.length * 3) + 's';
-    tr.appendChild(inner); tape.appendChild(dk('span', 'klive', '● LIVE FEED')); tape.appendChild(tr);
+    tr.appendChild(inner); tape.appendChild(dk('span', 'klive', '● LIVE FEED')); if (updAt()) tape.appendChild(dk('span', 'kupd', 'UPDATED ' + updAt())); tape.appendChild(tr);
     if (window.WL) { var pf0 = dk('div', 'kth kpf'); pf0.setAttribute('role', 'group'); pf0.setAttribute('aria-label', 'Profile'); [['core-satellite', 'CORE-SATELLITE']].concat((window.WLS || []).slice(0, WLIDS.length).map(function (w, i) { return [WLIDS[i], (w.name || 'List ' + (i + 1)).toUpperCase()]; })).forEach(function (z) { var b = dk('button', '', z[1]); b.type = 'button'; b.setAttribute('aria-pressed', (dProf() === 'watchlist' ? AL.prof : 'core-satellite') === z[0]); b.addEventListener('click', function () { deskUnzoom(true); AL.prof = z[0]; alSave(); renderDesk(); }); pf0.appendChild(b); }); tape.appendChild(pf0); }
     var th0 = dk('div', 'kth'); th0.setAttribute('role', 'group'); th0.setAttribute('aria-label', 'Desk theme');
     DTHEMES.forEach(function (t) { var b = dk('button'); b.type = 'button'; var dot = dk('i'); dot.style.background = ca(t.vi, 1); b.appendChild(dot); b.appendChild(document.createTextNode(t.name)); b.setAttribute('aria-pressed', t === T); b.addEventListener('click', function () { put('srd-desk-theme', t.id); renderDesk(); }); th0.appendChild(b); });
     var fs = dk('button', 'kfsb', fsOn ? 'EXIT' : 'FULL SCREEN'); fs.type = 'button';
     fs.addEventListener('click', function () { try { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen(); } catch (e) {} });
     var cu = dk('button', 'kcur', dCur().c + ' ⇄'); cu.type = 'button'; cu.setAttribute('aria-label', 'Currency: ' + dCur().c + '. Switch to ' + (dCur().c === 'USD' ? 'HKD' : 'USD')); cu.title = 'USD / HKD'; cu.addEventListener('click', function () { put('srd-desk-cur', dCur().c === 'USD' ? 'HKD' : 'USD'); renderDesk(); });
-    th0.insertBefore(cu, th0.firstChild); th0.appendChild(fs); var mb = dk('button', 'kmenub', 'MENU'); mb.type = 'button'; mb.setAttribute('aria-pressed', document.body.classList.contains('kmenu')); mb.addEventListener('click', function () { mb.setAttribute('aria-pressed', document.body.classList.toggle('kmenu')); }); th0.appendChild(mb); if (window.LIVE && window.WL) th0.appendChild(dk('span', 'kpt', 'PRICES ' + new Date(WL.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (WL.ext ? ' · ' + WL.ext : ''))); tape.appendChild(th0); wrapEl.appendChild(tape);
+    th0.insertBefore(cu, th0.firstChild); th0.appendChild(fs); var mb = dk('button', 'kmenub', 'MENU'); mb.type = 'button'; mb.setAttribute('aria-pressed', document.body.classList.contains('kmenu')); mb.addEventListener('click', function () { mb.setAttribute('aria-pressed', document.body.classList.toggle('kmenu')); }); th0.appendChild(mb); tape.appendChild(th0); wrapEl.appendChild(tape);
 
     var g = dk('div', 'kgrid' + (WM ? ' wl' : '')); wrapEl.appendChild(g);
     var later = [];
 
     
-    var w = kp('ACCOUNT', 'LIVE', 'ka'); w._t.className = 'kpt box';
+    var w = kp('ACCOUNT', 'LIVE' + (updAt() ? ' · ' + updAt().split(' · ')[0] : ''), 'ka'); w._t.className = 'kpt box';
     var big = dk('div', 'kbig ' + (last && last.v >= CAP0 ? 'up' : 'dn') + (dCur().k !== 1 ? ' long' : ''));
     if (last) { var cc = cents(last.v); big.appendChild(document.createTextNode(cc.a)); big.appendChild(dk('small', '', cc.b)); } else big.textContent = 'loading…';
     w.appendChild(big);
