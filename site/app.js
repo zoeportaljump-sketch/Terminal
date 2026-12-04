@@ -991,31 +991,39 @@
   function eqRange() { if (dProf() === 'watchlist') return get('srd-wl-range', 'ALL'); var r = get('srd-plr', '1Y'); return r === 'custom' ? '1Y' : r.toUpperCase(); }
   function eqCut(r, d) { var t = new Date(d + 'T00:00:00Z'), m = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12, '2Y': 24, '5Y': 60 }[r]; if (r === '1W') t.setUTCDate(t.getUTCDate() - 7); else if (m) t.setUTCMonth(t.getUTCMonth() - m); else return ''; return t.toISOString().slice(0, 10); }
   
-  var SESS = { US: { tz: 'America/New_York', n: 78, ticks: [[0, '9:30'], [18, '11:00'], [36, '12:30'], [54, '14:00'], [72, '15:30']] }, HK: { tz: 'Asia/Hong_Kong', n: 66, gap: 30, ticks: [[0, '9:30'], [18, '11:00'], [30, '13:00'], [48, '14:30'], [66, '16:00']] } };
+  var SESS = {
+    US: { tz: 'America/New_York', from: 240, P: { name: 'PRE', n: 66, ticks: [[0, '4:00'], [18, '5:30'], [36, '7:00'], [54, '8:30']] }, R: { name: 'OPEN', n: 78, ticks: [[0, '9:30'], [18, '11:00'], [36, '12:30'], [54, '14:00'], [72, '15:30']] }, A: { name: 'POST', n: 48, ticks: [[0, '16:00'], [12, '17:00'], [24, '18:00'], [36, '19:00'], [48, '20:00']] } },
+    HK: { tz: 'Asia/Hong_Kong', from: 570, R: { name: 'OPEN', n: 66, gap: 30, ticks: [[0, '9:30'], [18, '11:00'], [30, '13:00'], [48, '14:30'], [66, '16:00']] } }
+  };
+  function idDec(o) { if (!o) return []; if (!o._b) { o._b = []; for (var i = 0; i + 10 <= o.b.length; i += 10) { var v = []; for (var k = 2; k < 10; k += 2) v.push(o.lo + (o.hi - o.lo) * parseInt(o.b.substr(i + k, 2), 36) / 1295); o._b.push({ s: parseInt(o.b.substr(i, 2), 36), o: v[0], h: v[1], l: v[2], c: v[3] }); } } return o._b; }
   function idOf(t) {
     var r = window.ID && ID.t && ID.t[t]; if (!r) return null; var S = SESS[r.x] || SESS.US, n = new Date();
     var day = new Intl.DateTimeFormat('en-CA', { timeZone: S.tz }).format(n), hm = new Intl.DateTimeFormat('en-GB', { timeZone: S.tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'), mn = +hm[0] * 60 + +hm[1];
-    if (r.d !== day || mn < 570 || mn >= 960) return null;
-    if (!r._b) { r._b = []; for (var i = 0; i + 10 <= r.b.length; i += 10) { var v = []; for (var k = 2; k < 10; k += 2) v.push(r.lo + (r.hi - r.lo) * parseInt(r.b.substr(i + k, 2), 36) / 1295); r._b.push({ s: parseInt(r.b.substr(i, 2), 36), o: v[0], h: v[1], l: v[2], c: v[3] }); } }
-    return { r: r, S: S, b: r._b };
+    if (r.d !== day || mn < S.from) return null;
+    var now = !S.P ? 'R' : mn < 570 ? 'P' : mn < 960 ? 'R' : 'A';
+    if (DESK.ls && DESK.lsAt !== now) DESK.ls = null;
+    var k = S[DESK.ls] ? DESK.ls : now, B = idDec(r[k.toLowerCase()]), reg = idDec(r.r), ref = k === 'A' && reg.length ? reg[reg.length - 1].c : r.pc;
+    return { r: r, S: S, k: k, now: now, b: B, n: S[k].n, ticks: S[k].ticks, gap: S[k].gap, ref: ref, refLabel: k === 'A' ? 'CLOSE' : 'PREV CLOSE', name: S[k].name };
   }
   function chartMode(t) { return get('srd-desk-cm', 'D') === 'L' && idOf(t) ? 'L' : 'D'; }
   function modeBtns(box, t) {
-    box.textContent = ''; var live = !!idOf(t), m = chartMode(t);
-    [['D', 'DAILY']].concat(live ? [['L', 'LIVE']] : []).forEach(function (z) { var b = dk('button', z[0] === 'L' ? 'kcml' : '', z[1]); b.type = 'button'; b.setAttribute('aria-pressed', m === z[0]); b.addEventListener('click', function (e) { e.stopPropagation(); put('srd-desk-cm', z[0]); if (DESK.ui) DESK.ui.sel.forEach(function (o) { o.f(); }); }); box.appendChild(b); });
+    box.textContent = ''; var L = idOf(t), m = chartMode(t), again = function () { if (DESK.ui) DESK.ui.sel.forEach(function (o) { o.f(); }); };
+    [['D', 'DAILY']].concat(L ? [['L', 'LIVE']] : []).forEach(function (z) { var b = dk('button', z[0] === 'L' ? 'kcml' : '', z[1]); b.type = 'button'; b.setAttribute('aria-pressed', m === z[0]); b.addEventListener('click', function (e) { e.stopPropagation(); put('srd-desk-cm', z[0]); if (z[0] === 'L') DESK.ls = null; again(); }); box.appendChild(b); });
+    if (m === 'L' && L.S.P) ['P', 'R', 'A'].forEach(function (k) { var b = dk('button', 'kcms' + (k === L.now ? ' now' : ''), L.S[k].name); b.type = 'button'; b.setAttribute('aria-pressed', L.k === k); b.title = k === L.now ? 'Current session' : ''; b.addEventListener('click', function (e) { e.stopPropagation(); DESK.ls = k; DESK.lsAt = L.now; again(); }); box.appendChild(b); });
   }
   function liveSvg(cbox, selR, L) {
     cbox.textContent = ''; var W2 = cbox.clientWidth, H2 = cbox.clientHeight, PR = 62, PB = 18; if (W2 < 80 || H2 < 40) return;
-    var B = L.b, N = L.S.n, pc = L.r.pc, vals = [];
+    var B = L.b, N = L.n, pc = L.ref, vals = [];
+    if (!B.length) { cbox.appendChild(dk('p', 'kmuted', 'No ' + L.name + ' trades yet today')); return; }
     B.forEach(function (b) { vals.push(b.h, b.l); }); if (num(pc)) vals.push(pc);
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals); if (num(selR.ec) && selR.ec >= lo - (hi - lo) * 0.25 && selR.ec <= hi + (hi - lo) * 0.25) { lo = Math.min(lo, selR.ec); hi = Math.max(hi, selR.ec); }
     var pad = (hi - lo) * 0.06 || hi * 0.002; lo -= pad; hi += pad;
     var sw = (W2 - PR - 12) / N, X = function (i) { return 6 + (i + 0.5) * sw; }, Y = function (v) { return 10 + (hi - v) * (H2 - PB - 20) / (hi - lo); };
-    var s2 = svgEl('svg', { width: W2, height: H2, viewBox: '0 0 ' + W2 + ' ' + H2, role: 'img', 'aria-label': selR.t + ' today in 5-minute bars, last ' + px(B[B.length - 1].c) });
+    var s2 = svgEl('svg', { width: W2, height: H2, viewBox: '0 0 ' + W2 + ' ' + H2, role: 'img', 'aria-label': selR.t + ' today, ' + L.name + ' session in 5-minute bars, last ' + px(B[B.length - 1].c) });
     [0, 0.25, 0.5, 0.75, 1].forEach(function (f) { var v = hi - f * (hi - lo), yy = Y(v); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: yy, y2: yy, 'class': 'kgl' })); s2.appendChild(svgText({ x: W2 - PR + 8, y: yy + 4, 'class': 'kax' }, px(v))); });
-    L.S.ticks.forEach(function (k) { var x = Math.min(W2 - PR - 14, Math.max(14, 6 + k[0] * sw)); s2.appendChild(svgEl('line', { x1: 6 + k[0] * sw, x2: 6 + k[0] * sw, y1: 10, y2: H2 - PB, 'class': 'kgl' })); s2.appendChild(svgText({ x: x, y: H2 - 4, 'text-anchor': 'middle', 'class': 'kax' }, k[1])); });
-    if (L.S.gap) s2.appendChild(svgEl('line', { x1: 6 + L.S.gap * sw, x2: 6 + L.S.gap * sw, y1: 10, y2: H2 - PB, 'class': 'kentry' }));
-    if (num(pc)) { var py = Y(pc); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: py, y2: py, 'class': 'kzero' })); s2.appendChild(svgText({ x: 8, y: py - 5, 'class': 'kax' }, 'PREV CLOSE ' + px(pc))); }
+    L.ticks.forEach(function (k) { var x = Math.min(W2 - PR - 14, Math.max(14, 6 + k[0] * sw)); s2.appendChild(svgEl('line', { x1: 6 + k[0] * sw, x2: 6 + k[0] * sw, y1: 10, y2: H2 - PB, 'class': 'kgl' })); s2.appendChild(svgText({ x: x, y: H2 - 4, 'text-anchor': 'middle', 'class': 'kax' }, k[1])); });
+    if (L.gap) s2.appendChild(svgEl('line', { x1: 6 + L.gap * sw, x2: 6 + L.gap * sw, y1: 10, y2: H2 - PB, 'class': 'kentry' }));
+    if (num(pc)) { var py = Y(pc); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: py, y2: py, 'class': 'kzero' })); s2.appendChild(svgText({ x: 8, y: py - 5, 'class': 'kax' }, L.refLabel + ' ' + px(pc))); }
     if (num(selR.ec) && selR.ec >= lo && selR.ec <= hi) { var ey = Y(selR.ec); s2.appendChild(svgEl('line', { x1: 0, x2: W2 - PR, y1: ey, y2: ey, 'class': 'kentry' })); s2.appendChild(svgText({ x: W2 - PR - 6, y: ey - 5, 'text-anchor': 'end', 'class': 'kax gold' }, 'ENTRY ' + px(selR.ec))); }
     var bw = Math.max(1.5, Math.min(8, sw * 0.62));
     B.forEach(function (b) { var up = b.c >= b.o, cls = up ? 'kcu' : 'kcd', x = X(b.s); s2.appendChild(svgEl('rect', { x: x - 0.6, y: Y(b.h), width: 1.2, height: Math.max(1, Y(b.l) - Y(b.h)), 'class': cls })); s2.appendChild(svgEl('rect', { x: x - bw / 2, y: Math.min(Y(b.o), Y(b.c)), width: bw, height: Math.max(1.5, Math.abs(Y(b.o) - Y(b.c))), rx: 1, 'class': cls })); });
@@ -1061,14 +1069,14 @@
     [[usd0(M.val), 'total value, ' + dm(WL.asof), ''], [usd0(M.cost), 'total cost', ''], [(M.val >= M.cost ? '+' : '-') + usd0(Math.abs(M.val - M.cost)), 'total gain', M.val >= M.cost ? 'pos' : 'neg'], [sgn((M.val / M.cost - 1) * 100), 'return', M.val >= M.cost ? 'pos' : 'neg'], [(day >= 0 ? '+' : '-') + usd0(Math.abs(day)), '1D gain', day >= 0 ? 'pos' : 'neg']].forEach(function (z) { var d = el('div'); d.appendChild(el('b', z[2], z[0])); d.appendChild(el('span', '', z[1])); f.appendChild(d); });
     sec.appendChild(f);
     var sc = el('div', 'scroll'), tb = el('table'), th = el('thead'), hr = el('tr');
-    ['Symbol', 'Shares', 'Total value', 'Total cost', 'Avg cost', 'Price', 'Change', 'Total gain', '1D gain', 'Open', 'Prev close', 'Volume', 'Mkt cap', 'Day range', '52wk range', 'Bought (est.)'].forEach(function (h, i) { hr.appendChild(el('th', i ? 'n' : '', h)); }); th.appendChild(hr); tb.appendChild(th);
+    ['Symbol', 'Avg cost', 'Price', 'Total gain', 'Shares', 'Total value', 'Total cost', 'Change', '1D gain', 'Open', 'Prev close', 'Volume', 'Mkt cap', 'Day range', '52wk range', 'Bought (est.)'].forEach(function (h, i) { hr.appendChild(el('th', i ? 'n' : '', h)); }); th.appendChild(hr); tb.appendChild(th);
     var tbd = el('tbody');
     M.hold.forEach(function (r) {
       var p = r.p, tr = el('tr'), v = r.sh * r.fx * r.c, g = (r.c / r.ec - 1) * 100, ch = r.pc ? (r.c / r.pc - 1) * 100 : null, gd = r.sh * r.fx * (r.c - r.ec), d1 = r.sh * r.fx * (r.c - r.pc), c0 = el('td');
       c0.appendChild(el('span', 'sym', p.s)); c0.appendChild(el('span', 'nm', p.n)); tr.appendChild(c0);
       function td(t, c) { tr.appendChild(el('td', 'n ' + (c || ''), t)); }
-      td(r.sh.toLocaleString('en-US')); td(usd0(v)); td((p.ccy === 'HKD' ? 'HK$' : '$') + (r.sh * r.ec).toLocaleString('en-US', { maximumFractionDigits: 0 })); td(px(r.ec)); td(px(r.c)); td(sgn(ch), ch >= 0 ? 'pos' : 'neg');
-      td(sgn(g) + ' · ' + (gd >= 0 ? '+' : '-') + usd0(Math.abs(gd)), g >= 0 ? 'pos' : 'neg'); td((d1 >= 0 ? '+' : '-') + usd0(Math.abs(d1)), d1 >= 0 ? 'pos' : 'neg');
+      td(px(r.ec)); td(px(r.c)); td(sgn(g) + ' · ' + (gd >= 0 ? '+' : '-') + usd0(Math.abs(gd)), g >= 0 ? 'pos' : 'neg');
+      td(r.sh.toLocaleString('en-US')); td(usd0(v)); td((p.ccy === 'HKD' ? 'HK$' : '$') + (r.sh * r.ec).toLocaleString('en-US', { maximumFractionDigits: 0 })); td(sgn(ch), ch >= 0 ? 'pos' : 'neg'); td((d1 >= 0 ? '+' : '-') + usd0(Math.abs(d1)), d1 >= 0 ? 'pos' : 'neg');
       td(px(p.o)); td(px(p.pc)); td(p.v.toLocaleString('en-US')); td(p.mc ? big(p.mc * p.px / p.mp) : '–'); td(px(p.l) + ' – ' + px(p.h)); td(px(p.l52) + ' – ' + px(p.h52)); td(dm(r.d));
       tbd.appendChild(tr);
     });

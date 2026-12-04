@@ -111,20 +111,29 @@ try {
     for (const [yt, key] of want) {
       try {
         await sleep(120);
-        const X = await chart(yt, '1d', '5m'), hk = /\.HK$/.test(yt), off = X.m.gmtoffset || 0;
+        const hk = /\.HK$/.test(yt), X = await chart(yt, '1d', '5m', hk ? '' : '&includePrePost=true'), off = X.m.gmtoffset || 0;
         if (!X.B.length) continue;
-        const d = X.B[X.B.length - 1].d, bars = [];
+        const d = X.B[X.B.length - 1].d, G = { p: [], r: [], a: [] };
         for (const b of X.B) {
           if (b.d !== d) continue;
           const mn = Math.floor((((b.ts + off) % 86400) + 86400) % 86400 / 60);
-          const slot = hk ? (mn < 720 ? (mn - 570) / 5 : 30 + (mn - 780) / 5) : (mn - 570) / 5;
-          if (slot >= 0 && slot < (hk ? 66 : 78) && Number.isInteger(slot)) bars.push([slot, b.o, b.h, b.l, b.c]);
+          let k = 'r', slot;
+          if (hk) slot = mn < 720 ? (mn - 570) / 5 : 30 + (mn - 780) / 5;
+          else if (mn < 570) { k = 'p'; slot = (mn - 240) / 5; } else if (mn < 960) slot = (mn - 570) / 5; else { k = 'a'; slot = (mn - 960) / 5; }
+          const cap = hk ? 66 : k === 'p' ? 66 : k === 'r' ? 78 : 48;
+          if (slot >= 0 && slot < cap && Number.isInteger(slot)) G[k].push([slot, b.o ?? b.c, b.h ?? b.c, b.l ?? b.c, b.c]);
         }
-        if (!bars.length) continue;
-        const pc = X.m.chartPreviousClose ?? X.m.previousClose ?? null, all = bars.flatMap((b) => b.slice(1)).filter((v) => v != null);
-        let lo = Math.min(...all), hi = Math.max(...all); if (hi <= lo) hi = lo * 1.0001;
-        const qz = (v) => b36(Math.max(0, Math.min(1295, Math.round((1295 * ((v ?? bars[0][4]) - lo)) / (hi - lo)))));
-        out.push("'" + q(key) + "':{d:'" + d + "',x:'" + (hk ? 'HK' : 'US') + "',pc:" + f(pc) + ',lo:' + lo.toPrecision(8) + ',hi:' + hi.toPrecision(8) + ",b:'" + bars.map((b) => b36(b[0]) + qz(b[1]) + qz(b[2]) + qz(b[3]) + qz(b[4])).join('') + "'}");
+        const parts = [];
+        for (const k of ['p', 'r', 'a']) {
+          const bars = G[k]; if (!bars.length) continue;
+          const all = bars.flatMap((b) => b.slice(1));
+          let lo = Math.min(...all), hi = Math.max(...all); if (hi <= lo) hi = lo * 1.0001;
+          const qz = (v) => b36(Math.max(0, Math.min(1295, Math.round((1295 * (v - lo)) / (hi - lo)))));
+          parts.push(k + ':{lo:' + lo.toPrecision(8) + ',hi:' + hi.toPrecision(8) + ",b:'" + bars.map((b) => b36(b[0]) + qz(b[1]) + qz(b[2]) + qz(b[3]) + qz(b[4])).join('') + "'}");
+        }
+        if (!parts.length) continue;
+        const pc = X.m.chartPreviousClose ?? X.m.previousClose ?? null;
+        out.push("'" + q(key) + "':{d:'" + d + "',x:'" + (hk ? 'HK' : 'US') + "',pc:" + f(pc) + ',' + parts.join(',') + '}');
       } catch (e) { /* skip this one */ }
     }
     fs.writeFileSync(new URL('../site/intraday.js', import.meta.url), 'var ID={at:' + now + ',t:{' + out.join(',') + '}};');

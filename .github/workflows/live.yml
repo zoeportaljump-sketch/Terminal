@@ -5,37 +5,52 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Every 5 minutes on weekdays (UTC): Hong Kong session, US pre-market, regular session and after hours.
-    - cron: '*/5 * * * 1-5'
-    # Friday's US after-hours session runs into Saturday UTC
-    - cron: '*/5 0 * * 6'
+    # GitHub starts scheduled runs late and often skips them, so one run keeps going and refreshes every
+    # five minutes itself. These hourly entries only restart it if it has stopped.
+    - cron: '7 * * * 1-5'
+    - cron: '7 0 * * 6'
 
 permissions:
   contents: write
+  actions: write
 
+# a push or a manual start replaces the running loop; a scheduled start waits behind it
 concurrency:
   group: live
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch prices
+      - name: Refresh every five minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! node scripts/refresh.mjs; then
-            # keep the prices already published
-            git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:wl.js > site/wl.js || true
-          fi
-      - name: Publish site
-        run: |
-          cd site
-          touch .nojekyll
-          # a changed file gets a new address, so browsers never show an old copy
-          for f in *.js; do sed -i "s/src=\"$f\"/src=\"$f?v=$(md5sum "$f" | cut -c1-8)\"/" index.html; done
-          git init -q -b gh-pages
-          git add -A
-          git -c user.name="live-bot" -c user.email="live-bot@users.noreply.github.com" commit -q -m "site $(date -u +%FT%TZ)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
+          end=$(( $(date +%s) + 20400 )); last=""; chain=1
+          while [ "$(date +%s)" -lt "$end" ]; do
+            t0=$(date +%s)
+            # markets are shut from early Saturday (UTC) until Monday
+            if [ "$(date -u +%u)" = "7" ] || { [ "$(date -u +%u)" = "6" ] && [ "$(date -u +%H%M)" \> "0115" ]; }; then chain=0; break; fi
+            git checkout -q -- . && git clean -fdq && git pull -q --ff-only origin main || true
+            if ! node scripts/refresh.mjs; then
+              # keep the prices already published
+              git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:wl.js > site/wl.js && git show FETCH_HEAD:intraday.js > site/intraday.js || true
+            fi
+            sum=$(cat site/*.js site/index.html | sed -E 's/at:[0-9]+//g' | md5sum | cut -c1-12)
+            if [ "$sum" != "$last" ]; then
+              pub="$RUNNER_TEMP/pub"; rm -rf "$pub"; cp -r site "$pub"; cd "$pub"
+              touch .nojekyll
+              # a changed file gets a new address, so browsers never show an old copy
+              for f in *.js; do sed -i "s/src=\"$f\"/src=\"$f?v=$(md5sum "$f" | cut -c1-8)\"/" index.html; done
+              git init -q -b gh-pages && git add -A
+              git -c user.name="live-bot" -c user.email="live-bot@users.noreply.github.com" commit -q -m "site $(date -u +%FT%TZ)"
+              git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" gh-pages && last="$sum"
+              cd "$GITHUB_WORKSPACE"
+            fi
+            left=$(( 300 - ($(date +%s) - t0) )); [ "$left" -gt 0 ] && sleep "$left"
+          done
+          # hand over to a fresh run before the time limit
+          if [ "$chain" = "1" ]; then gh workflow run live.yml; fi

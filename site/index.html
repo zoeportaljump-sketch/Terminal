@@ -558,6 +558,9 @@ button.kor:hover{background:rgba(var(--cyc),.06)}
 .kcm{display:flex;gap:4px;margin-right:6px}
 .kcm .kcml[aria-pressed="false"]{color:var(--k-dn);border-color:rgba(var(--dnc),.6)}
 .kcm .kcml[aria-pressed="true"]{background:var(--k-dn);border-color:var(--k-dn);color:#fff}
+.kcm .kcms.now::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--k-dn);margin-right:5px;vertical-align:1px}
+.kcm .kcms[aria-pressed="true"]{background:var(--k-cy);border-color:var(--k-cy);color:#000}
+.kcm{flex-wrap:wrap}
 
 @media (max-width:760px){
   .prof{grid-template-columns:repeat(2,minmax(0,1fr))}
