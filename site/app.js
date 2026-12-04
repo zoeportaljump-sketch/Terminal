@@ -1844,6 +1844,9 @@
     s4.onerror = function () { s4.remove(); };
     document.head.appendChild(s4);
     
+    var me = document.querySelector('script[src^="app.js"]'), mv = me && (/v=([a-z0-9]+)/.exec(me.getAttribute('src')) || [])[1];
+    if (mv && window.fetch && !DESK.zoom) fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = /app\.js\?v=([a-z0-9]+)/.exec(t); if (m && m[1] !== mv) location.reload(); }).catch(function () {});
+    
     if (window.fetch) fetch('data.js?t=' + Date.now()).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = /'at':'([^']+)'/.exec(t); if (m && SNAP.at && m[1] !== SNAP.at && !DESK.zoom) location.reload(); }).catch(function () {});
   }
   if (window.LIVE && get('srd-rt-on', '0') === '1' && get('srd-rt-key', '')) setTimeout(rtStart, 1500);
