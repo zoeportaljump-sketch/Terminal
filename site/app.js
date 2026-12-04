@@ -1039,7 +1039,7 @@
       if (mk === 11) { var pre = sub(19), aft = sub(20), ovn = sub(25); if (mn >= 240 && mn < 570 && pre) { px = pre; ses = 'PRE-MARKET'; } else if (mn >= 960 && mn < 1200 && aft) { px = aft; ses = 'AFTER HOURS'; } else if ((mn >= 1200 || mn < 240) && (ovn || aft)) { px = ovn || aft; ses = ovn ? 'OVERNIGHT' : 'AFTER HOURS'; } }
       if (px > 0) RT.q[t] = { px: px, pc: q[10] ? q[10][0] : null, cur: cur, ses: ses, at: Date.now() };
     });
-    RT.at = Date.now(); if ($('p-desk').hidden) return; var le = document.querySelector('.kupd.krt'); if (le) le.textContent = '● ' + rtLabel();
+    RT.at = Date.now(); if ($('p-desk').hidden) return; var le = document.querySelector('.ka .kstat'); if (le) le.textContent = rtLabel();
     if (DESK.zoom) {
       
       if (Date.now() - (RT.zAt || 0) < 700) return; RT.zAt = Date.now(); DESK.stale = 1;
@@ -1422,7 +1422,7 @@
     });
     var dur = Math.max(40, Math.round(chars * 0.16)); inner.style.animationDuration = dur + 's'; inner.style.animationDelay = (-(Date.now() / 1000 % dur)) + 's';
     tr.addEventListener('mouseenter', function () { inner.style.animationPlayState = 'paused'; }); tr.addEventListener('mouseleave', function () { inner.style.animationPlayState = ''; });
-    tr.appendChild(inner); tape.appendChild(dk('span', 'klive', '● LIVE FEED')); if (NW.length || (window.NEWS && NEWS.at)) { var lb2 = dk('button', 'knl', NL === 'zh' ? '中文' : 'EN'); lb2.type = 'button'; lb2.title = 'Headline language'; lb2.addEventListener('click', function () { put('srd-news-lang', NL === 'zh' ? 'en' : 'zh'); renderDesk(); }); tape.appendChild(lb2); } if (RT.on) tape.appendChild(dk('span', 'kupd krt' + (RT.state === 'live' ? ' on' : ''), '● ' + rtLabel())); else if (updAt()) tape.appendChild(dk('span', 'kupd', 'UPDATED ' + updAt())); tape.appendChild(tr);
+    tr.appendChild(inner); tape.appendChild(dk('span', 'klive', '● LIVE FEED')); if (NW.length || (window.NEWS && NEWS.at)) { var lb2 = dk('button', 'knl', NL === 'zh' ? '中文' : 'EN'); lb2.type = 'button'; lb2.title = 'Headline language'; lb2.addEventListener('click', function () { put('srd-news-lang', NL === 'zh' ? 'en' : 'zh'); renderDesk(); }); tape.appendChild(lb2); } tape.appendChild(tr);
     if (window.WL) { var pf0 = dk('div', 'kth kpf'); pf0.setAttribute('role', 'group'); pf0.setAttribute('aria-label', 'Profile'); [['core-satellite', 'CORE-SATELLITE']].concat((window.WLS || []).slice(0, WLIDS.length).map(function (w, i) { return [WLIDS[i], (w.name || 'List ' + (i + 1)).toUpperCase()]; })).forEach(function (z) { var b = dk('button', '', z[1]); b.type = 'button'; b.setAttribute('aria-pressed', (dProf() === 'watchlist' ? AL.prof : 'core-satellite') === z[0]); b.addEventListener('click', function () { deskUnzoom(true); AL.prof = z[0]; alSave(); renderDesk(); }); pf0.appendChild(b); }); if (DESK.rtb) { var rg = dk('div', 'kth krtg'); rg.appendChild(DESK.rtb); tape.appendChild(rg); } tape.appendChild(pf0); }
     var th0 = dk('div', 'kth'); th0.setAttribute('role', 'group'); th0.setAttribute('aria-label', 'Desk theme');
     DTHEMES.forEach(function (t) { var b = dk('button'); b.type = 'button'; var dot = dk('i'); dot.style.background = ca(t.vi, 1); b.appendChild(dot); b.appendChild(document.createTextNode(t.name)); b.setAttribute('aria-pressed', t === T); b.addEventListener('click', function () { put('srd-desk-theme', t.id); renderDesk(); }); th0.appendChild(b); });
@@ -1447,7 +1447,7 @@
     var later = [];
 
     
-    var w = kp('ACCOUNT', 'LIVE' + (updAt() ? ' · ' + updAt().split(' · ')[0] : ''), 'ka'); w._t.className = 'kpt box';
+    var w = kp('ACCOUNT', RT.on ? rtLabel() : 'LIVE' + (updAt() ? ' · ' + updAt().split(' · ')[0] : ''), 'ka'); w._t.className = 'kpt box kstat' + (RT.on ? (RT.state === 'live' ? ' rt' : ' rtw') : '');
     var big = dk('div', 'kbig ' + (last && last.v >= CAP0 ? 'up' : 'dn') + (dCur().k !== 1 ? ' long' : ''));
     if (last) { var cc = cents(last.v); big.appendChild(document.createTextNode(cc.a)); big.appendChild(dk('small', '', cc.b)); } else big.textContent = 'loading…';
     w.appendChild(big);
