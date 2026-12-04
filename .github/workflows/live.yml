@@ -31,7 +31,6 @@ jobs:
         run: |
           end=$(( $(date +%s) + 20400 )); last=""; chain=1
           while [ "$(date +%s)" -lt "$end" ]; do
-            t0=$(date +%s)
             # markets are shut from early Saturday (UTC) until Monday
             if [ "$(date -u +%u)" = "7" ] || { [ "$(date -u +%u)" = "6" ] && [ "$(date -u +%H%M)" \> "0115" ]; }; then chain=0; break; fi
             git checkout -q -- . && git clean -fdq && git pull -q --ff-only origin main || true
@@ -50,7 +49,8 @@ jobs:
               git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" gh-pages && last="$sum"
               cd "$GITHUB_WORKSPACE"
             fi
-            left=$(( 300 - ($(date +%s) - t0) )); [ "$left" -gt 0 ] && sleep "$left"
+            # next run 15 seconds after the next five-minute mark on the clock (:00:15, :05:15, ...)
+            now=$(date +%s); sleep $(( (now / 300 + 1) * 300 + 15 - now ))
           done
           # hand over to a fresh run before the time limit
           if [ "$chain" = "1" ]; then gh workflow run live.yml; fi
