@@ -982,7 +982,7 @@
     orbit: { title: 'CAPITAL ALLOCATION', view: 'alloc', page: 'alloc' }, today: { title: 'TODAY · HOLDINGS', view: 'today' }, chart: { title: 'CHART', view: 'chart' }, expo: { title: 'EXPOSURE', view: 'expo' }
   };
   
-  var WLZ = { account: { title: 'ACCOUNT · MONTHLY P&L', view: 'wlaccount' }, equity: { title: 'ACCOUNT VALUE vs S&P 500', view: 'wlequity' }, heat: { title: 'POSITIONS', view: 'wltable' }, rank: { title: 'WEIGHTS', view: 'wlweights' }, pos: { title: 'POSITIONS', view: 'wltable' } };
+  var WLZ = { account: { title: 'ACCOUNT · MONTHLY P&L', view: 'wlaccount' }, equity: { title: 'ACCOUNT VALUE vs S&P 500', view: 'wlequity' }, heat: { title: 'NEWS', view: 'wlnews' }, rank: { title: 'WEIGHTS', view: 'wlweights' }, pos: { title: 'POSITIONS', view: 'wltable' } };
   
   var WLIDS = ['watchlist', 'strategy2'];
   try { Object.defineProperty(window, 'WL', { configurable: true, get: function () { var S = window.WLS; return S ? S[Math.max(0, WLIDS.indexOf(AL && AL.prof))] || S[0] : undefined; } }); } catch (e) {}
@@ -1491,6 +1491,28 @@
 
     
     var cnt = {}; (SNAP.sec || []).forEach(function (s) { cnt[s.st] = (cnt[s.st] || 0) + 1; });
+    
+    function newsOf(per, only) { var out = []; if (window.NEWS && NEWS.t) H.forEach(function (q) { if (only && q.t !== only) return; var n = NEWS.t[q.t]; ((n && n[NL]) || []).slice(0, per).forEach(function (it) { out.push({ t: q.t, h: it[0], s: it[1], u: it[2], ts: it[3] }); }); }); return out.sort(function (a, b) { return b.ts - a.ts; }); }
+    function newsRows(box, list) {
+      box.textContent = ''; if (!list.length) { box.appendChild(dk('p', 'kmuted', 'No headlines in the last three days')); return; }
+      list.forEach(function (n) { var a = document.createElement('a'); a.className = 'knr'; a.href = n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', n.t)); a.appendChild(dk('span', '', n.h)); a.appendChild(dk('em', '', (n.s ? n.s + ' · ' : '') + ago(n.ts))); box.appendChild(a); });
+    }
+    function langBtn(host) { var b = dk('button', 'knl', NL === 'zh' ? '中文' : 'EN'); b.type = 'button'; b.title = 'Headline language'; b.addEventListener('click', function (e) { e.stopPropagation(); put('srd-news-lang', NL === 'zh' ? 'en' : 'zh'); NL = get('srd-news-lang', 'en'); if (DESK.zoom) { DESK.stale = 1; if (DESK.ui && DESK.ui.newsZ) DESK.ui.newsZ(); } else renderDesk(); }); host.appendChild(b); return b; }
+    if (WM) {
+      var nb = kp('NEWS', '', 'kh knb'); nb._t.textContent = ''; langBtn(nb._t);
+      var nl = dk('div', 'knlist'); nb.appendChild(nl); newsRows(nl, newsOf(2)); g.appendChild(nb); zoomable(nb, 'heat');
+      ui.views.wlnews = function (body, Z) {
+        var v = dk('div', 'kzv'), top = dk('div', 'kzrow'), fl = dk('div', 'kchips'), list = dk('div', 'knlist big'), only = ''; body.appendChild(v); top.appendChild(fl); v.appendChild(top); v.appendChild(list);
+        var lh = dk('div', 'kctl'); top.appendChild(lh);
+        function draw() {
+          fl.textContent = ''; lh.textContent = ''; langBtn(lh);
+          [''].concat(H.map(function (q) { return q.t; })).forEach(function (t) { var b = dk('button', '', t || 'ALL'); b.type = 'button'; b.setAttribute('aria-pressed', only === t); b.addEventListener('click', function () { only = t; draw(); }); fl.appendChild(b); });
+          newsRows(list, newsOf(3, only)); Z.title.textContent = 'NEWS' + (only ? ' · ' + only : '') + ' · ' + (NL === 'zh' ? 'CHINESE' : 'ENGLISH');
+        }
+        ui.newsZ = draw; draw();
+      };
+    }
+    else {
     var ht = kp(WM ? 'DAILY MOVES · 30D' : 'SECTOR HEAT · 30D', 'STRONG ■ ■ WEAK', 'kh'), L = (SNAP.hist && SNAP.hist.lines) || {}, codes = (SNAP.sec || []).map(function (s) { return s.s; });
     ht._t.textContent = ''; var lg1 = dk('span', 'up', WM ? '■ up' : '■ strong'), lg3 = dk('span', 'dn', WM ? '■ down' : '■ weak'); ht._t.appendChild(lg1); ht._t.appendChild(document.createTextNode('  ')); ht._t.appendChild(lg3);
     var hg = dk('div', 'kheat');
@@ -1506,6 +1528,7 @@
       hg.appendChild(cells);
     });
     ht.appendChild(hg); var hax = dk('div', 'khax'); hax.appendChild(dk('span', '', '◂ 30 DAYS AGO')); hax.appendChild(dk('span', 'on', 'TODAY ▸')); ht.appendChild(hax); g.appendChild(ht); zoomable(ht, 'heat');
+    }
 
     
     var ahead = H.filter(function (q) { return q.rel >= 0; }).length;
