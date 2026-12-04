@@ -987,6 +987,9 @@
   var WLIDS = ['watchlist', 'strategy2'];
   try { Object.defineProperty(window, 'WL', { configurable: true, get: function () { var S = window.WLS; return S ? S[Math.max(0, WLIDS.indexOf(AL && AL.prof))] || S[0] : undefined; } }); } catch (e) {}
   function wlName() { return (window.WL && WL.name) || 'Positions'; }
+  
+  function eqRange() { if (dProf() === 'watchlist') return get('srd-wl-range', 'ALL'); var r = get('srd-plr', '1Y'); return r === 'custom' ? '1Y' : r.toUpperCase(); }
+  function eqCut(r, d) { var t = new Date(d + 'T00:00:00Z'), m = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12, '2Y': 24, '5Y': 60 }[r]; if (r === '1W') t.setUTCDate(t.getUTCDate() - 7); else if (m) t.setUTCMonth(t.getUTCMonth() - m); else return ''; return t.toISOString().slice(0, 10); }
   function updAt() {
     var W = dProf() === 'watchlist' ? window.WL : null, t = W ? W.at : Date.parse(SNAP.at || ''); if (!t) return '';
     var d = new Date(t), n = new Date(), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -1074,7 +1077,7 @@
     var z = dk('div', 'kzoom'), zh = dk('header', 'kzh'), zt = dk('h3', '', def.title), zx = dk('button', 'kzx', '✕ CLOSE'), zb = dk('div', 'kzb');
     zx.type = 'button'; zx.addEventListener('click', function () { deskUnzoom(); }); z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', def.title);
     zh.appendChild(zt); zh.appendChild(zx); z.appendChild(zh); z.appendChild(zb); root.appendChild(z);
-    var Z = DESK.zoom = { key: key, el: z, body: zb, title: zt, ready: false, mark: null };
+    DESK.rg0 = eqRange(); var Z = DESK.zoom = { key: key, el: z, body: zb, title: zt, ready: false, mark: null };
     z.classList.add('snap'); zPlace(z, src); z.getBoundingClientRect(); z.classList.remove('snap'); root.classList.add('kzopen');
     requestAnimationFrame(function () { if (DESK.zoom === Z) zPlace(z, null); });
     setTimeout(function () { if (DESK.zoom !== Z) return; Z.ready = true; zPlace(z, null); zFill(); z.classList.add('full'); try { zx.focus({ preventScroll: true }); } catch (e) {} }, still ? 0 : 350);
@@ -1083,7 +1086,7 @@
     var Z = DESK.zoom; if (!Z) return; DESK.zoom = null; var root = $('p-desk'), z = Z.el, def = zDef(Z.key);
     if (def.page) { var p = $('p-' + def.page); if (Z.mark && Z.mark.parentNode) { Z.mark.parentNode.insertBefore(p, Z.mark); Z.mark.parentNode.removeChild(Z.mark); p.hidden = get('srd-tab', 'pl') !== def.page; } }
     zPurge(); root.classList.remove('kzopen');
-    function done() { if (z.parentNode) z.parentNode.removeChild(z); if (!now && def.page && !root.hidden) renderDesk(); }
+    function done() { if (z.parentNode) z.parentNode.removeChild(z); if (!now && (def.page || DESK.rg0 !== eqRange()) && !root.hidden) renderDesk(); }
     var src = root.querySelector('[data-zk="' + Z.key + '"]');
     if (now || !src || !root.classList.contains('kfitmode') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { done(); return; }
     z.classList.remove('full'); Z.body.textContent = ''; zPlace(z, src); z.classList.add('out'); setTimeout(done, 330);
@@ -1271,20 +1274,19 @@
     g.appendChild(w); zoomable(w, 'account');
 
     
-    var eq = kp('EQUITY CURVE vs S&P 500', '1Y · — account  — S&P 500', 'ke');
+    var ER = eqRange(), eq = kp('EQUITY CURVE vs S&P 500', ER + ' · — account  — S&P 500', 'ke');
     if (ser && ser.length > 2) {
-      var cut = new Date(last.d + 'T00:00:00Z'); cut.setUTCFullYear(cut.getUTCFullYear() - 1); var c0 = cut.toISOString().slice(0, 10);
-      var S1 = ser.filter(function (x) { return x.d >= c0; }); if (S1.length < 3) S1 = ser;
+      var c0 = eqCut(ER, last.d), S1 = ser.filter(function (x) { return x.d >= c0; }); if (S1.length < 2) S1 = ser.slice(-2);
       var a0 = S1[0].v, s0 = spyF(S1[0].d), A = S1.map(function (x) { return (x.v / a0 - 1) * 100; }), B = S1.map(function (x) { var s9 = spyF(x.d); return s9 && s0 ? (s9 / s0 - 1) * 100 : 0; });
       var row = dk('div', 'keqw'), ebox = dk('div', 'kbox'); row.appendChild(ebox);
       var side = dk('div', 'kside'), pk = 0, dd = 0; S1.forEach(function (x) { pk = Math.max(pk, x.v); dd = Math.min(dd, x.v / pk - 1); });
-      [['ACCOUNT 1Y', sgn(A[A.length - 1], 1), A[A.length - 1] >= 0 ? 'up' : 'dn'], ['S&P 500 1Y', sgn(B[B.length - 1], 1), 'vi'], ['AHEAD', sgn(A[A.length - 1] - B[B.length - 1], 1), 'gold'], ['MAX DD', sgn(dd * 100, 1), 'dn']].forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); side.appendChild(d); });
+      [['ACCOUNT ' + ER, sgn(A[A.length - 1], 1), A[A.length - 1] >= 0 ? 'up' : 'dn'], ['S&P 500 ' + ER, sgn(B[B.length - 1], 1), 'vi'], ['AHEAD', sgn(A[A.length - 1] - B[B.length - 1], 1), 'gold'], ['MAX DD', sgn(dd * 100, 1), 'dn']].forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); side.appendChild(d); });
       row.appendChild(side); eq.appendChild(row);
       later.push(function () {
         var W = ebox.clientWidth, Hh = ebox.clientHeight, P = 6; if (W < 20 || Hh < 20) return;
         var lo = Math.min.apply(null, A.concat(B, [0])), hi = Math.max.apply(null, A.concat(B, [0]));
         var X = function (i) { return P + i * (W - 2 * P) / (S1.length - 1); }, Y = function (v) { return P + (hi - v) * (Hh - 2 * P) / ((hi - lo) || 1); };
-        var sv = svgEl('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': 'Account ' + sgn(A[A.length - 1], 1) + ', S&P 500 ' + sgn(B[B.length - 1], 1) + ' over the last year' });
+        var sv = svgEl('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': 'Account ' + sgn(A[A.length - 1], 1) + ', S&P 500 ' + sgn(B[B.length - 1], 1) + ' over ' + ER });
         var df = svgEl('defs', {}), lg = svgEl('linearGradient', { id: 'keqg', x1: 0, x2: 0, y1: 0, y2: 1 }); lg.appendChild(svgEl('stop', { offset: '0', 'stop-color': ca(T.up, 1), 'stop-opacity': '.35' })); lg.appendChild(svgEl('stop', { offset: '1', 'stop-color': ca(T.up, 1), 'stop-opacity': '0' })); df.appendChild(lg); sv.appendChild(df);
         [0.25, 0.5, 0.75].forEach(function (f) { sv.appendChild(svgEl('line', { x1: 0, x2: W, y1: Hh * f, y2: Hh * f, 'class': 'kgl' })); });
         sv.appendChild(svgEl('line', { x1: 0, x2: W, y1: Y(0), y2: Y(0), 'class': 'kzero' }));
@@ -1417,12 +1419,12 @@
       ui.views.wlequity = function (body) {
         var v = dk('div', 'kzv'), top = dk('div', 'kzrow'), f = dk('div', 'kzf'), ctl2 = dk('div', 'kctl'), bx = dk('div', 'kbox'), rg = get('srd-wl-range', 'ALL'); body.appendChild(v);
         function draw() {
-          var n = ser.length, k = rg === '1M' ? 22 : rg === '3M' ? 64 : rg === '6M' ? 127 : rg === '1Y' ? 253 : n, S1 = ser.slice(-Math.min(n, k)), a1 = S1[0], z1 = S1[S1.length - 1], sA = spyF(a1.d), sZ = spyF(z1.d), ra = (z1.v / a1.v - 1) * 100, rs = sA && sZ ? (sZ / sA - 1) * 100 : null, pk = 0, dd = 0;
+          var n = ser.length, c9 = eqCut(rg, ser[n - 1].d), S1 = ser.filter(function (x) { return x.d >= c9; }); if (S1.length < 2) S1 = ser.slice(-2); var a1 = S1[0], z1 = S1[S1.length - 1], sA = spyF(a1.d), sZ = spyF(z1.d), ra = (z1.v / a1.v - 1) * 100, rs = sA && sZ ? (sZ / sA - 1) * 100 : null, pk = 0, dd = 0;
           S1.forEach(function (x) { pk = Math.max(pk, x.v); dd = Math.min(dd, x.v / pk - 1); }); f.textContent = '';
           [['ACCOUNT VALUE', usd0(z1.v), ''], ['CAPITAL (EST.)', usd0(WM.cost), ''], ['P&L · ' + rg, (z1.v >= a1.v ? '+' : '-') + usd0(Math.abs(z1.v - a1.v)), z1.v >= a1.v ? 'up' : 'dn'], ['RETURN · ' + rg, sgn(ra), ra >= 0 ? 'up' : 'dn'], ['S&P 500 · ' + rg, sgn(rs), 'vi'], ['AHEAD', rs === null ? '–' : sgn(ra - rs), ra - rs >= 0 ? 'gold' : 'dn'], ['MAX DRAWDOWN', sgn(dd * 100, 1), 'dn']].forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); f.appendChild(d); });
           eqDraw(bx, S1); Array.prototype.forEach.call(ctl2.children, function (b) { b.setAttribute('aria-pressed', b.textContent === rg); });
         }
-        ['1M', '3M', '6M', '1Y', 'ALL'].forEach(function (r) { var b = dk('button', '', r); b.type = 'button'; b.addEventListener('click', function () { rg = r; put('srd-wl-range', r); draw(); }); ctl2.appendChild(b); });
+        ['1W', '1M', '3M', '6M', '1Y', 'ALL'].forEach(function (r) { var b = dk('button', '', r); b.type = 'button'; b.addEventListener('click', function () { rg = r; put('srd-wl-range', r); draw(); }); ctl2.appendChild(b); });
         top.appendChild(f); top.appendChild(ctl2); v.appendChild(top); v.appendChild(bx); draw();
       };
       ui.views.wlmonth = function (body) {
