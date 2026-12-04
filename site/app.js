@@ -1039,7 +1039,13 @@
       if (mk === 11) { var pre = sub(19), aft = sub(20), ovn = sub(25); if (mn >= 240 && mn < 570 && pre) { px = pre; ses = 'PRE-MARKET'; } else if (mn >= 960 && mn < 1200 && aft) { px = aft; ses = 'AFTER HOURS'; } else if ((mn >= 1200 || mn < 240) && (ovn || aft)) { px = ovn || aft; ses = ovn ? 'OVERNIGHT' : 'AFTER HOURS'; } }
       if (px > 0) RT.q[t] = { px: px, pc: q[10] ? q[10][0] : null, cur: cur, ses: ses, at: Date.now() };
     });
-    RT.at = Date.now(); if (Date.now() - RT.drawAt > 1500) { RT.drawAt = Date.now(); if (!DESK.zoom && !$('p-desk').hidden) renderDesk(); else DESK.stale = 1; }
+    RT.at = Date.now(); if ($('p-desk').hidden) return; var le = document.querySelector('.kupd.krt'); if (le) le.textContent = '● ' + rtLabel();
+    if (DESK.zoom) {
+      
+      if (Date.now() - (RT.zAt || 0) < 700) return; RT.zAt = Date.now(); DESK.stale = 1;
+      (DESK.rows || []).forEach(function (r) { var q = RT.q[r.t]; if (q && !r.xd) { r.c = q.px; if (q.pc) r.pc = q.pc; } });
+      if (DESK.ui) DESK.ui.sel.forEach(function (o) { if (o.z) o.f(); });
+    } else if (Date.now() - RT.drawAt > 2000) { RT.drawAt = Date.now(); renderDesk(); }
   }
   function rtStop(why) { RT.on = false; RT.state = why || 'off'; clearTimeout(RT.timer); if (RT.ws) { RT.ws.onclose = null; try { RT.ws.close(); } catch (e) {} RT.ws = null; } RT.q = {}; }
   function rtStart() {
@@ -1065,7 +1071,7 @@
   function rtApply() {
     if (!RT.on) return; (window.WLS || []).forEach(function (W) { var ch = 0; W.pos.forEach(function (p) { var q = RT.q[p.s.split(':')[0]]; if (q && (p.px !== q.px || (q.pc && p.pc !== q.pc))) { p.px = q.px; if (q.pc) p.pc = q.pc; ch = 1; } }); if (ch) delete W._m; });
   }
-  function rtLabel() { return RT.state === 'live' ? 'REALTIME' : 'REALTIME · ' + RT.state.toUpperCase(); }
+  function rtLabel() { return RT.state === 'live' ? 'REALTIME' + (RT.at ? ' · ' + new Date(RT.at).toLocaleTimeString('en-GB') : ' · WAITING FOR TICKS') : 'REALTIME · ' + RT.state.toUpperCase(); }
   
   var SESS = {
     US: { tz: 'America/New_York', from: 240, P: { name: 'PRE', n: 66, ticks: [[0, '4:00'], [18, '5:30'], [36, '7:00'], [54, '8:30']] }, R: { name: 'OPEN', n: 78, ticks: [[0, '9:30'], [18, '11:00'], [36, '12:30'], [54, '14:00'], [72, '15:30']] }, A: { name: 'POST', n: 48, ticks: [[0, '16:00'], [12, '17:00'], [24, '18:00'], [36, '19:00'], [48, '20:00']] } },
@@ -1078,7 +1084,13 @@
     if (r.d !== day || mn < S.from) return null;
     var now = !S.P ? 'R' : mn < 570 ? 'P' : mn < 960 ? 'R' : 'A';
     if (DESK.ls && DESK.lsAt !== now) DESK.ls = null;
-    var k = S[DESK.ls] ? DESK.ls : now, B = idDec(r[k.toLowerCase()]), reg = idDec(r.r), ref = k === 'A' && reg.length ? reg[reg.length - 1].c : r.pc;
+    var k = S[DESK.ls] ? DESK.ls : now, B = idDec(r[k.toLowerCase()]), reg = idDec(r.r), rq = RT.on && RT.q[t];
+    if (rq && k === now) {
+      
+      var st = k === 'P' ? 240 : k === 'A' ? 960 : 570, sl = Math.floor(!S.P ? (mn < 720 ? (mn - 570) / 5 : 30 + (mn - 780) / 5) : (mn - st) / 5);
+      if (sl >= 0 && sl < S[k].n) { B = B.slice(); var lb = B[B.length - 1]; if (lb && lb.s === sl) B[B.length - 1] = { s: sl, o: lb.o, h: Math.max(lb.h, rq.px), l: Math.min(lb.l, rq.px), c: rq.px }; else if (!lb || lb.s < sl) B.push({ s: sl, o: lb ? lb.c : rq.px, h: Math.max(lb ? lb.c : rq.px, rq.px), l: Math.min(lb ? lb.c : rq.px, rq.px), c: rq.px }); }
+    }
+    var ref = k === 'A' && reg.length ? reg[reg.length - 1].c : r.pc;
     return { r: r, S: S, k: k, now: now, b: B, n: S[k].n, ticks: S[k].ticks, gap: S[k].gap, ref: ref, refLabel: k === 'A' ? 'CLOSE' : 'PREV CLOSE', name: S[k].name };
   }
   function chartMode(t) { return get('srd-desk-cm', 'D') === 'L' && idOf(t) ? 'L' : 'D'; }
@@ -1236,6 +1248,7 @@
       var dlt = 0, any = 0; PLPOS.forEach(function (p) { var q = LQ(p.r.t); if (q && num(p.last)) { dlt += p.sh * (q.px - p.last); any = 1; if (!liveD || q.d > liveD) liveD = q.d; } });
       if (any) { var z0 = ser[ser.length - 1], z1 = {}; for (var k0 in z0) z1[k0] = z0[k0]; z1.v = z0.v + dlt; if (liveD > z0.d) { z1.d = liveD; ser = ser.concat([z1]); } else ser = ser.slice(0, -1).concat([z1]); }
     }
+    DESK.rows = ALL;
     var last = ser && ser.length ? ser[ser.length - 1] : null, prev = ser && ser.length > 1 ? ser[ser.length - 2] : null;
     var closed = (PLL || []).filter(function (r) { return r.sd; }), wins = closed.filter(function (r) { return r.ret > 0; }).length, winR = closed.length ? wins / closed.length * 100 : null;
     if (WM) { closed = WM.hold; wins = WM.hold.filter(function (r) { return r.c >= r.ec; }).length; winR = closed.length ? wins / closed.length * 100 : null; }
@@ -1327,7 +1340,7 @@
       sv3.appendChild(svgText({ x: W3 - 4, y: H3 - 5, 'text-anchor': 'end', 'class': 'kax' }, 'held'));
       xbox.appendChild(sv3);
     }
-    function liveNow(selR) { var L = chartMode(selR.t) === 'L' ? idOf(selR.t) : null; if (!L) return null; var last = L.b.length ? L.b[L.b.length - 1].c : selR.c, ref = num(L.ref) ? L.ref : selR.pc, pc = num(L.r.pc) ? L.r.pc : ref; return { L: L, last: last, ref: ref, chg: ref ? (last / ref - 1) * 100 : null, pnl: selR.sh && pc ? selR.sh * (selR.fx || 1) * (last - pc) : null, day: pc ? (last / pc - 1) * 100 : null }; }
+    function liveNow(selR) { var L = chartMode(selR.t) === 'L' ? idOf(selR.t) : null; if (!L) return null; var rq = RT.on && RT.q[selR.t], last = rq && L.k === L.now ? rq.px : L.b.length ? L.b[L.b.length - 1].c : selR.c, ref = num(L.ref) ? L.ref : selR.pc, pc = num(L.r.pc) ? L.r.pc : ref; return { L: L, last: last, ref: ref, chg: ref ? (last / ref - 1) * 100 : null, pnl: selR.sh && pc ? selR.sh * (selR.fx || 1) * (last - pc) : null, day: pc ? (last / pc - 1) * 100 : null }; }
     function stockInfo(info, selR, x, cl) { info.textContent = ''; var N = liveNow(selR); if (N) { info.appendChild(dk('span', '', 'last ' + px(N.last))); info.appendChild(dk('b', N.chg >= 0 ? 'up' : 'dn', sgn(N.chg, 2))); info.appendChild(dk('span', 'mu', 'vs ' + N.L.refLabel.toLowerCase() + ' ' + px(N.ref))); if (N.pnl !== null) { info.appendChild(dk('span', 'mu', 'today')); info.appendChild(dk('b', N.pnl >= 0 ? 'up' : 'dn', dmoney(N.pnl))); } return; } var gg = gainOf(selR), dh = daysF(selR.d, selR.xd || LAST); info.appendChild(dk('span', '', 'last ' + px(cl[cl.length - 1]))); info.appendChild(dk('b', gg >= 0 ? 'up' : 'dn', sgn(gg, 2))); if (dh !== null) info.appendChild(dk('span', 'mu', dh + 'd held')); if (selR.sh) info.appendChild(dk('span', 'mu', selR.sh.toLocaleString('en-US') + ' sh')); if (num(x.tp)) info.appendChild(dk('span', 'mu', 'target ' + px(x.tp))); if (num(x.fv)) info.appendChild(dk('span', 'mu', 'fair value ' + px(x.fv))); }
 
     
@@ -1371,7 +1384,7 @@
     REC.sold.slice(0, 8).forEach(function (r) { var g0 = gainOf(r); feed.push(['SOLD ' + r.t + ' ' + sgn(g0, 1), g0 >= 0 ? 'up' : 'dn']); });
     (WM ? [] : SNAP.sec || []).forEach(function (s) { feed.push([s.s + ' ' + (s.st || '').toUpperCase() + ' ' + sgn(s.r20, 1), s.r20 >= 0 ? 'up' : 'dn']); });
     if (spyDay !== null) feed.push(['S&P 500 ' + sgn(spyDay), spyDay >= 0 ? 'up' : 'dn']);
-    var tape = dk('div', 'ktape'), tr = dk('div', 'ktrack'), inner = dk('div', 'kinner');
+    var tape = dk('div', 'ktape'), tr = dk('div', 'ktrack'), inner = dk('div', 'kinner'); inner.style.animationDelay = (-(Date.now() / 1000 % 60)) + 's';
     for (var rep = 0; rep < 2; rep++) feed.forEach(function (f) { inner.appendChild(dk('span', f[1], f[0])); inner.appendChild(dk('i', '', '·')); });
     inner.style.animationDuration = Math.max(40, feed.length * 3) + 's';
     tr.appendChild(inner); tape.appendChild(dk('span', 'klive', '● LIVE FEED')); if (RT.on) tape.appendChild(dk('span', 'kupd krt' + (RT.state === 'live' ? ' on' : ''), '● ' + rtLabel())); else if (updAt()) tape.appendChild(dk('span', 'kupd', 'UPDATED ' + updAt())); tape.appendChild(tr);
