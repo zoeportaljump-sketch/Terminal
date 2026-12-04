@@ -70,6 +70,38 @@ function enc(a) {
 const f = (x) => (x == null ? 'null' : String(+x.toFixed(4)));
 const q = (s) => String(s).replace(/['\\]/g, '');
 
+// Headlines for each held stock, in English and in Traditional Chinese (Hong Kong), from Google News search feeds.
+// Fetched at most every 15 minutes; between fetches the cached copy is reused. Only headline, source, link and time are kept.
+async function news(NAMES) {
+  const OUTN = new URL('../site/news.js', import.meta.url), CACHE = (process.env.RUNNER_TEMP || '/tmp') + '/news-cache.js';
+  try { if (Date.now() - fs.statSync(CACHE).mtimeMs < 14 * 60e3) { fs.copyFileSync(CACHE, OUTN); return; } } catch (e) { /* no cache yet */ }
+  const clean = (n) => String(n).replace(/[,.]?\s+(Inc|Incorporated|Corp|Corporation|Co|Company|Ltd|Limited|Holdings?|Group|plc|N\.V|S\.A|Class [A-Z])\.?$/gi, '').replace(/[,.]?\s+(Inc|Corp|Ltd|Holdings?)\.?$/gi, '').trim();
+  const dec = (x) => x.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]+>/g, '').trim();
+  const out = {}, cut = Date.now() - 72 * 3600e3; let ok = 0;
+  for (const [key, nm] of Object.entries(NAMES)) {
+    if (key === 'SPY') continue;
+    const q = clean(nm) + (/^\d+$/.test(key) ? '' : ' stock');
+    for (const [lg, par] of [['en', 'hl=en-US&gl=US&ceid=US:en'], ['zh', 'hl=zh-HK&gl=HK&ceid=HK:zh-Hant']]) {
+      try {
+        await sleep(150);
+        const r = await fetch('https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' when:3d') + '&' + par, { headers: { 'User-Agent': UA } });
+        if (!r.ok) continue;
+        const xml = await r.text(), items = [];
+        for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+          const it = m[1], g = (tag) => { const z = new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>').exec(it); return z ? dec(z[1]) : ''; };
+          const src = g('source'), ts = Date.parse(g('pubDate')); let h = g('title'); if (src && h.endsWith(' - ' + src)) h = h.slice(0, -(src.length + 3));
+          if (h && ts > cut) items.push([h.slice(0, 160), src.slice(0, 40), g('link'), ts]);
+          if (items.length >= 3) break;
+        }
+        if (items.length) { (out[key] = out[key] || {})[lg] = items; ok++; }
+      } catch (e) { /* skip this one */ }
+    }
+  }
+  if (!ok) return;
+  const txt = 'var NEWS=' + JSON.stringify({ at: Date.now(), t: out }) + ';';
+  fs.writeFileSync(OUTN, txt); fs.writeFileSync(CACHE, txt);
+}
+
 try {
   const SPY = await bars('SPY'); await sleep(250);
   const FX = await bars('HKD=X'); await sleep(250);
@@ -109,11 +141,12 @@ try {
       for (const m of op.matchAll(/'t':'([A-Z0-9.\-]+)'/g)) if (!want.has(m[1])) want.set(m[1], m[1]);
     } catch (e) { /* no scan state */ }
     try { for (const t of JSON.parse(fs.readFileSync(new URL('../state/held.json', import.meta.url), 'utf8'))) if (!want.has(t)) want.set(t, t); } catch (e) { /* no list yet */ }
-    const out = [];
+    const out = [], NAMES = {};
     for (const [yt, key] of want) {
       try {
         await sleep(120);
         const hk = /\.HK$/.test(yt), X = await chart(yt, '1d', '5m', hk ? '' : '&includePrePost=true'), off = X.m.gmtoffset || 0;
+        NAMES[key] = X.m.shortName || X.m.longName || key;
         if (!X.B.length) continue;
         const d = X.B[X.B.length - 1].d, G = { p: [], r: [], a: [] };
         for (const b of X.B) {
@@ -139,6 +172,7 @@ try {
       } catch (e) { /* skip this one */ }
     }
     fs.writeFileSync(new URL('../site/intraday.js', import.meta.url), 'var ID={at:' + now + ',t:{' + out.join(',') + '}};');
+    await news(NAMES);
   } catch (e) { console.log('::warning::intraday bars skipped'); }
   fs.writeFileSync(new URL('../site/status.json', import.meta.url), JSON.stringify({ at: new Date().toISOString(), estimatedBuyDates: GUESS, tickers: DIAG }, null, 1));
   console.log('prices written', new Date().toISOString());
