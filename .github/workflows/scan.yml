@@ -1,6 +1,9 @@
 name: Daily scan
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/test-scan']
   workflow_dispatch:
     inputs:
       test:
@@ -30,7 +33,7 @@ jobs:
         id: go
         run: |
           now=$(TZ=America/New_York date +%H%M); day=$(TZ=America/New_York date +%F); done=$(node -p "require('./state/scan.json').date")
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=yes" >> $GITHUB_OUTPUT
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=yes" >> $GITHUB_OUTPUT
           elif [ "$now" -ge 1510 ] && [ "$now" -le 1630 ] && [ "$done" != "$day" ]; then echo "run=yes" >> $GITHUB_OUTPUT
           else echo "run=no" >> $GITHUB_OUTPUT; echo "outside the window or already done"; fi
       - name: Unlock the scan script
@@ -44,12 +47,12 @@ jobs:
         if: steps.go.outputs.run == 'yes'
         env:
           SCAN_FILE: ${{ runner.temp }}/scan.js
-          SCAN_TEST: ${{ inputs.test && '1' || '0' }}
+          SCAN_TEST: ${{ (inputs.test || github.event_name == 'push') && '1' || '0' }}
         run: |
           npm install --no-save --silent playwright-core@1.49.1
           node scripts/scan.mjs
       - name: Save
-        if: steps.go.outputs.run == 'yes' && !inputs.test
+        if: steps.go.outputs.run == 'yes' && !inputs.test && github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -57,7 +60,7 @@ jobs:
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
           gh workflow run live.yml
       - name: Report test
-        if: steps.go.outputs.run == 'yes' && inputs.test
+        if: always() && steps.go.outputs.run == 'yes' && (inputs.test || github.event_name == 'push')
         run: |
           cd out && git init -q -b scan-test && git add test.json
           git -c user.name="scan-bot" -c user.email="scan-bot@users.noreply.github.com" commit -q -m test
