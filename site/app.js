@@ -1417,7 +1417,7 @@
     var tape = dk('div', 'ktape'), tr = dk('div', 'ktrack'), inner = dk('div', 'kinner'), chars = 0;
     for (var rep = 0; rep < 2; rep++) mix.forEach(function (m) {
       if (m.f) { inner.appendChild(dk('span', m.f[1], m.f[0])); if (!rep) chars += m.f[0].length; }
-      else { var a = document.createElement('a'); a.className = 'knews'; a.href = m.n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', m.n.t)); a.appendChild(dk('time', Date.now() - m.n.ts < 3600e3 ? 'new' : '', ago(m.n.ts))); if (m.n.s) a.appendChild(dk('strong', '', m.n.s)); a.appendChild(document.createTextNode(m.n.h)); inner.appendChild(a); if (!rep) chars += m.n.h.length + m.n.t.length + 14; }
+      else { var a = document.createElement('a'); a.className = 'knews'; a.href = m.n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', m.n.t)); a.appendChild(document.createTextNode(m.n.h)); a.appendChild(dk('time', Date.now() - m.n.ts < 3600e3 ? 'new' : '', ago(m.n.ts))); if (m.n.s) a.appendChild(dk('strong', '', m.n.s)); inner.appendChild(a); if (!rep) chars += m.n.h.length + m.n.t.length + 14; }
       inner.appendChild(dk('i', '', '·'));
     });
     var dur = Math.max(40, Math.round(chars * 0.16)); inner.style.animationDuration = dur + 's'; inner.style.animationDelay = (-(Date.now() / 1000 % dur)) + 's';
@@ -1495,7 +1495,7 @@
     function newsOf(per, only) { var out = []; if (window.NEWS && NEWS.t) H.forEach(function (q) { if (only && q.t !== only) return; var n = NEWS.t[q.t]; ((n && n[NL]) || []).slice(0, per).forEach(function (it) { out.push({ t: q.t, h: it[0], s: it[1], u: it[2], ts: it[3] }); }); }); return out.sort(function (a, b) { return b.ts - a.ts; }); }
     function newsRows(box, list) {
       box.textContent = ''; if (!list.length) { box.appendChild(dk('p', 'kmuted', 'No headlines in the last three days')); return; }
-      list.forEach(function (n) { var a = document.createElement('a'), fresh = Date.now() - n.ts < 3600e3; a.className = 'knr'; a.href = n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', n.t)); var m = dk('div', 'knm'); m.appendChild(dk('time', fresh ? 'new' : '', ago(n.ts) + ' ago')); if (n.s) m.appendChild(dk('strong', '', n.s)); a.appendChild(m); a.appendChild(dk('span', '', n.h)); box.appendChild(a); });
+      list.forEach(function (n) { var a = document.createElement('a'), fresh = Date.now() - n.ts < 3600e3; a.className = 'knr'; a.href = n.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.appendChild(dk('b', '', n.t)); var m = dk('div', 'knm'); m.appendChild(dk('time', fresh ? 'new' : '', ago(n.ts) + ' ago')); if (n.s) m.appendChild(dk('strong', '', n.s)); a.appendChild(dk('span', '', n.h)); a.appendChild(m); box.appendChild(a); });
     }
     function langBtn(host) { var b = dk('button', 'knl', NL === 'zh' ? '中文' : 'EN'); b.type = 'button'; b.title = 'Headline language'; b.addEventListener('click', function (e) { e.stopPropagation(); put('srd-news-lang', NL === 'zh' ? 'en' : 'zh'); NL = get('srd-news-lang', 'en'); if (DESK.zoom) { DESK.stale = 1; if (DESK.ui && DESK.ui.newsZ) DESK.ui.newsZ(); } else renderDesk(); }); host.appendChild(b); return b; }
     if (WM) {
