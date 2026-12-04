@@ -1307,7 +1307,7 @@
     w.appendChild(m3);
     function sinceBase(pref) { var b = null; for (var i = 0; ser && i < ser.length; i++) { if (ser[i].d < pref) b = ser[i]; else break; } return b; }
     var m4 = dk('div', 'km3 km4');
-    [['THIS MONTH', last ? sinceBase(last.d.slice(0, 7) + '-01') : null], ['THIS YEAR', last ? sinceBase(last.d.slice(0, 4) + '-01-01') : null]].forEach(function (z) { var d = dk('div'), b0 = z[1], dv = b0 ? last.v - b0.v : null; d.appendChild(dk('span', '', z[0])); var bb = dk('b', dv === null ? '' : dv >= 0 ? 'up' : 'dn', dv === null ? '–' : dmoney(dv)); if (dv !== null) bb.appendChild(dk('small', '', ' ' + sgn((last.v / b0.v - 1) * 100, 1))); d.appendChild(bb); m4.appendChild(d); });
+    [['TODAY', last && ser.length > 1 ? ser[ser.length - 2] : null], ['THIS MONTH', last ? sinceBase(last.d.slice(0, 7) + '-01') : null], ['THIS YEAR', last ? sinceBase(last.d.slice(0, 4) + '-01-01') : null]].forEach(function (z) { var d = dk('div'), b0 = z[1], dv = b0 ? last.v - b0.v : null; d.appendChild(dk('span', '', z[0])); var bb = dk('b', dv === null ? '' : dv >= 0 ? 'up' : 'dn', dv === null ? '–' : dmoney(dv)); if (dv !== null) bb.appendChild(dk('small', '', ' ' + sgn((last.v / b0.v - 1) * 100, 1))); d.appendChild(bb); m4.appendChild(d); });
     w.appendChild(m4);
     var use = WM ? 100 : Math.min(100, REC.hold.length * 10), ub = dk('div', 'kuse'); ub.appendChild(dk('span', '', 'CAPITAL IN USE ' + use + '%')); ub.appendChild(dk('span', '', REC.hold.length + ' POSITIONS'));
     var bar = dk('div', 'kbar'), fill = dk('i'); fill.style.width = use + '%'; bar.appendChild(fill); w.appendChild(ub); w.appendChild(bar);

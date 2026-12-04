@@ -547,20 +547,24 @@ button.kor:hover{background:rgba(var(--cyc),.06)}
 }
 .desk:not(.kfitmode) .kgrid > *{order:20}
 .desk:not(.kfitmode) .kgrid > [data-zk="account"]{order:1}
-.desk:not(.kfitmode) .kgrid > [data-zk="rank"]{order:2}
-.desk:not(.kfitmode) .kgrid > [data-zk="today"]{order:3}
-.desk:not(.kfitmode) .kgrid > [data-zk="chart"]{order:4}
-.desk:not(.kfitmode) .kgrid > [data-zk="orbit"]{order:5}
-.desk:not(.kfitmode) .kgrid > [data-zk="expo"]{order:6}
-.desk:not(.kfitmode) .kgrid > [data-zk="equity"]{order:7}
-.desk:not(.kfitmode) .kgrid > [data-zk="heat"]{order:8}
-.desk:not(.kfitmode) .kgrid > [data-zk="pos"]{order:4}
+.desk:not(.kfitmode) .kgrid > [data-zk="rank"]{order:3}
+.desk:not(.kfitmode) .kgrid > [data-zk="today"]{order:4}
+.desk:not(.kfitmode) .kgrid > [data-zk="chart"]{order:2}
+.desk:not(.kfitmode) .kgrid > [data-zk="orbit"]{order:6}
+.desk:not(.kfitmode) .kgrid > [data-zk="expo"]{order:7}
+.desk:not(.kfitmode) .kgrid > [data-zk="equity"]{order:8}
+.desk:not(.kfitmode) .kgrid > [data-zk="heat"]{order:9}
+.desk:not(.kfitmode) .kgrid > [data-zk="pos"]{order:5}
 .kcm{display:flex;gap:4px;margin-right:6px}
 .kcm .kcml[aria-pressed="false"]{color:var(--k-dn);border-color:rgba(var(--dnc),.6)}
 .kcm .kcml[aria-pressed="true"]{background:var(--k-dn);border-color:var(--k-dn);color:#fff}
 .kcm .kcms.now::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--k-dn);margin-right:5px;vertical-align:1px}
 .kcm .kcms[aria-pressed="true"]{background:var(--k-cy);border-color:var(--k-cy);color:#000}
 .kcm{flex-wrap:wrap}
+.ka .km4{display:grid;grid-template-columns:repeat(3,minmax(0,auto));justify-content:space-between;gap:4px 8px}
+.ka .km4 b{font-size:12.5px}.ka .km4 b small{font-size:9px;letter-spacing:0}
+.desk:not(.kfitmode) .ka .km4 b{font-size:14px}.desk:not(.kfitmode) .ka .km4 b small{display:block;font-size:10px}
+.desk.kfitmode .ka .kbig.long ~ .km4{gap:4px 6px}.desk.kfitmode .ka .kbig.long ~ .km4 b{font-size:11.5px}.desk.kfitmode .ka .kbig.long ~ .km4 b small{font-size:8.5px}
 
 @media (max-width:760px){
   .prof{grid-template-columns:repeat(2,minmax(0,1fr))}
