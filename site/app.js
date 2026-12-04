@@ -982,7 +982,7 @@
     orbit: { title: 'CAPITAL ALLOCATION', view: 'alloc', page: 'alloc' }, today: { title: 'TODAY · HOLDINGS', view: 'today' }, chart: { title: 'CHART', view: 'chart' }, expo: { title: 'EXPOSURE', view: 'expo' }
   };
   
-  var WLZ = { account: { title: 'ACCOUNT · MONTHLY P&L', view: 'wlmonth' }, equity: { title: 'ACCOUNT VALUE vs S&P 500', view: 'wlequity' }, heat: { title: 'POSITIONS', view: 'wltable' }, rank: { title: 'POSITIONS', view: 'wltable' }, pos: { title: 'POSITIONS', view: 'wltable' } };
+  var WLZ = { account: { title: 'ACCOUNT · MONTHLY P&L', view: 'wlmonth' }, equity: { title: 'ACCOUNT VALUE vs S&P 500', view: 'wlequity' }, heat: { title: 'POSITIONS', view: 'wltable' }, rank: { title: 'WEIGHTS', view: 'wlweights' }, pos: { title: 'POSITIONS', view: 'wltable' } };
   
   var WLIDS = ['watchlist', 'strategy2'];
   try { Object.defineProperty(window, 'WL', { configurable: true, get: function () { var S = window.WLS; return S ? S[Math.max(0, WLIDS.indexOf(AL && AL.prof))] || S[0] : undefined; } }); } catch (e) {}
@@ -1189,7 +1189,9 @@
       H.slice().sort(function (a, b) { return (b.day === null ? -99 : b.day) - (a.day === null ? -99 : a.day); }).forEach(function (q) {
         var b = dk('button', 'kmv'); b.type = 'button'; b.appendChild(dk('b', '', q.t));
         var dv = dk('div', 'kdv'), f = dk('i', q.day >= 0 ? 'u' : 'd'); f.style.width = (Math.abs(q.day || 0) / mxd * 50) + '%'; dv.appendChild(f); b.appendChild(dv);
-        b.appendChild(dk('em', q.day === null ? 'mu' : q.day >= 0 ? 'up' : 'dn', sgn(q.day))); pressable(b, q.t, z); ml.appendChild(b);
+        b.appendChild(dk('em', q.day === null ? 'mu' : q.day >= 0 ? 'up' : 'dn', sgn(q.day)));
+        var r0 = q.r, pc0 = q.day === null ? null : r0.c / (1 + q.day / 100), amt = pc0 === null ? '–' : r0.sh ? dmoney(r0.sh * (r0.fx || 1) * (r0.c - pc0)) : (r0.c >= pc0 ? '+' : '-') + px(Math.abs(r0.c - pc0));
+        b.appendChild(dk('em', 'kam ' + (q.day === null ? 'mu' : q.day >= 0 ? 'up' : 'dn'), amt)); pressable(b, q.t, z); ml.appendChild(b);
       });
       if (!H.length) ml.appendChild(dk('p', 'kmuted', 'No open positions'));
       return ml;
@@ -1238,7 +1240,8 @@
       sv3.appendChild(svgText({ x: W3 - 4, y: H3 - 5, 'text-anchor': 'end', 'class': 'kax' }, 'held'));
       xbox.appendChild(sv3);
     }
-    function stockInfo(info, selR, x, cl) { info.textContent = ''; var gg = gainOf(selR), dh = daysF(selR.d, selR.xd || LAST); info.appendChild(dk('span', '', 'last ' + px(cl[cl.length - 1]))); info.appendChild(dk('b', gg >= 0 ? 'up' : 'dn', sgn(gg, 2))); if (dh !== null) info.appendChild(dk('span', 'mu', dh + 'd held')); if (selR.sh) info.appendChild(dk('span', 'mu', selR.sh.toLocaleString('en-US') + ' sh')); if (num(x.tp)) info.appendChild(dk('span', 'mu', 'target ' + px(x.tp))); if (num(x.fv)) info.appendChild(dk('span', 'mu', 'fair value ' + px(x.fv))); }
+    function liveNow(selR) { var L = chartMode(selR.t) === 'L' ? idOf(selR.t) : null; if (!L) return null; var last = L.b.length ? L.b[L.b.length - 1].c : selR.c, ref = num(L.ref) ? L.ref : selR.pc, pc = num(L.r.pc) ? L.r.pc : ref; return { L: L, last: last, ref: ref, chg: ref ? (last / ref - 1) * 100 : null, pnl: selR.sh && pc ? selR.sh * (selR.fx || 1) * (last - pc) : null, day: pc ? (last / pc - 1) * 100 : null }; }
+    function stockInfo(info, selR, x, cl) { info.textContent = ''; var N = liveNow(selR); if (N) { info.appendChild(dk('span', '', 'last ' + px(N.last))); info.appendChild(dk('b', N.chg >= 0 ? 'up' : 'dn', sgn(N.chg, 2))); info.appendChild(dk('span', 'mu', 'vs ' + N.L.refLabel.toLowerCase() + ' ' + px(N.ref))); if (N.pnl !== null) { info.appendChild(dk('span', 'mu', 'today')); info.appendChild(dk('b', N.pnl >= 0 ? 'up' : 'dn', dmoney(N.pnl))); } return; } var gg = gainOf(selR), dh = daysF(selR.d, selR.xd || LAST); info.appendChild(dk('span', '', 'last ' + px(cl[cl.length - 1]))); info.appendChild(dk('b', gg >= 0 ? 'up' : 'dn', sgn(gg, 2))); if (dh !== null) info.appendChild(dk('span', 'mu', dh + 'd held')); if (selR.sh) info.appendChild(dk('span', 'mu', selR.sh.toLocaleString('en-US') + ' sh')); if (num(x.tp)) info.appendChild(dk('span', 'mu', 'target ' + px(x.tp))); if (num(x.fv)) info.appendChild(dk('span', 'mu', 'fair value ' + px(x.fv))); }
 
     
     var hd = dk('header', 'khead'), brand = dk('div', 'kbrand');
@@ -1441,11 +1444,11 @@
     g.appendChild(ex); zoomable(ex, 'expo');
 
     function orbitOpt() { return WM ? { hub: 'PORTFOLIO', day: (WM.val / WM.cost - 1) * 100, sub: 'TODAY ' + sgn(myDay), core: false } : { hub: 'S&P 500', day: spyDay, core: true }; }
-    function eqDraw(box, S1) {
+    function eqDraw(box, S1, nm) {
       box.textContent = ''; var W = box.clientWidth, Hh = box.clientHeight, pL = 8, pR = 64, pT = 10, pB = 22; if (W < 80 || Hh < 60 || S1.length < 2) return;
       var a0 = S1[0].v, s0 = spyF(S1[0].d), A = S1.map(function (x) { return (x.v / a0 - 1) * 100; }), B = S1.map(function (x) { var s9 = spyF(x.d); return s9 && s0 ? (s9 / s0 - 1) * 100 : 0; });
       var lo = Math.min.apply(null, A.concat(B, [0])), hi = Math.max.apply(null, A.concat(B, [0])), X = function (i) { return pL + i * (W - pL - pR) / (S1.length - 1); }, Y = function (v) { return pT + (hi - v) * (Hh - pT - pB) / ((hi - lo) || 1); };
-      var sv = svgEl('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': 'Account ' + sgn(A[A.length - 1], 1) + ', S&P 500 ' + sgn(B[B.length - 1], 1) });
+      var sv = svgEl('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': (nm || 'Account') + ' ' + sgn(A[A.length - 1], 1) + ', S&P 500 ' + sgn(B[B.length - 1], 1) });
       var df = svgEl('defs', {}), lg = svgEl('linearGradient', { id: 'keqg2', x1: 0, x2: 0, y1: 0, y2: 1 }); lg.appendChild(svgEl('stop', { offset: '0', 'stop-color': ca(T.up, 1), 'stop-opacity': '.3' })); lg.appendChild(svgEl('stop', { offset: '1', 'stop-color': ca(T.up, 1), 'stop-opacity': '0' })); df.appendChild(lg); sv.appendChild(df);
       for (var k = 0; k <= 4; k++) { var vv = hi - k * (hi - lo) / 4; sv.appendChild(svgEl('line', { x1: pL, x2: W - pR, y1: Y(vv), y2: Y(vv), 'class': 'kxg' })); sv.appendChild(svgText({ x: W - pR + 8, y: Y(vv) + 4, 'class': 'kax' }, sgn(vv, 0))); }
       sv.appendChild(svgEl('line', { x1: pL, x2: W - pR, y1: Y(0), y2: Y(0), 'class': 'kxz' }));
@@ -1456,6 +1459,22 @@
     }
     if (WM) {
       ui.views.wltable = function (body) { var pn = dk('div', 'panel'); body.appendChild(pn); renderWatchlist(pn); };
+      ui.views.wlweights = function (body) {
+        var v = dk('div', 'kzw'), pb = dk('div', 'kbox kpie'), pn = dk('div', 'panel'); v.appendChild(pb); v.appendChild(pn); body.appendChild(v); renderWatchlist(pn);
+        var W = pb.clientWidth, Hh = pb.clientHeight; if (W < 120 || Hh < 120) return;
+        var L = WM.hold.map(function (r) { return { t: r.t, v: r.sh * r.fx * r.c, g: (r.c / r.ec - 1) * 100 }; }).sort(function (a, b) { return b.v - a.v; }), tot = L.reduce(function (a, x) { return a + x.v; }, 0);
+        var cx = W / 2, cy = Hh / 2, Ro = Math.max(40, Math.min(W / 2 - 62, Hh / 2 - 22)), Ri = Ro * 0.6, a = -Math.PI / 2;
+        var sv = svgEl('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': 'Weights of ' + L.length + ' positions; largest ' + L[0].t + ' ' + (L[0].v / tot * 100).toFixed(1) + '%' });
+        L.forEach(function (x, i) {
+          var fr = x.v / tot, a1 = a + fr * 2 * Math.PI, big = fr > 0.5 ? 1 : 0, P = function (r, t) { return (cx + r * Math.cos(t)).toFixed(1) + ' ' + (cy + r * Math.sin(t)).toFixed(1); };
+          var p = svgEl('path', { d: 'M' + P(Ro, a) + 'A' + Ro + ' ' + Ro + ' 0 ' + big + ' 1 ' + P(Ro, a1) + 'L' + P(Ri, a1) + 'A' + Ri + ' ' + Ri + ' 0 ' + big + ' 0 ' + P(Ri, a) + 'Z', 'class': 'kpsl ' + (x.g >= 0 ? 'kcu' : 'kcd'), 'fill-opacity': i % 2 ? 0.62 : 0.95 });
+          var tt = svgEl('title', {}); tt.textContent = x.t + ' · ' + (fr * 100).toFixed(1) + '% of value · ' + sgn(x.g, 1); p.appendChild(tt); sv.appendChild(p);
+          if (fr >= 0.035) { var m = (a + a1) / 2, lx = cx + (Ro + 10) * Math.cos(m), ly = cy + (Ro + 10) * Math.sin(m); sv.appendChild(svgText({ x: lx, y: ly + 4, 'text-anchor': Math.cos(m) > 0.25 ? 'start' : Math.cos(m) < -0.25 ? 'end' : 'middle', 'class': 'kpl' }, x.t + ' ' + (fr * 100).toFixed(0) + '%')); }
+          a = a1;
+        });
+        sv.appendChild(svgText({ x: cx, y: cy - 2, 'text-anchor': 'middle', 'class': 'kpc' }, usd0(tot))); sv.appendChild(svgText({ x: cx, y: cy + 16, 'text-anchor': 'middle', 'class': 'kax' }, L.length + ' POSITIONS'));
+        pb.appendChild(sv);
+      };
       ui.views.wlequity = function (body) {
         var v = dk('div', 'kzv'), top = dk('div', 'kzrow'), f = dk('div', 'kzf'), ctl2 = dk('div', 'kctl'), bx = dk('div', 'kbox'), rg = get('srd-wl-range', 'ALL'); body.appendChild(v);
         function draw() {
@@ -1488,10 +1507,26 @@
       sp.appendChild(holdTable(H.slice().sort(function (x, y) { return y.g - x.g; }))); v.appendChild(sp); deskCore(c2, H, orbitOpt());
       var slot = dk('div', 'kzslot'); v.appendChild(slot); return slot;
     };
-    ui.views.today = function (body) {
-      var v = dk('div', 'kzv'), b1 = pick('day', 1), w1 = pick('day', -1); body.appendChild(v);
-      zfacts(v, [['HOLDINGS TODAY', sgn(dAvg), dAvg >= 0 ? 'up' : 'dn'], ['S&P 500 TODAY', sgn(spyDay), spyDay >= 0 ? 'up' : 'dn'], ['BEST', b1 ? b1.t + ' ' + sgn(b1.day) : '–', 'up'], ['WEAKEST', w1 ? w1.t + ' ' + sgn(w1.day) : '–', w1 && w1.day < 0 ? 'dn' : 'up'], ['ACCOUNT TODAY', myDay !== null ? dmoney(last.v - prev.v) : '–', myDay >= 0 ? 'up' : 'dn']]);
-      var sp = dk('div', 'kzs'); sp.appendChild(moverList(true)); sp.appendChild(holdTable(H.slice().sort(function (x, y) { return (y.day === null ? -99 : y.day) - (x.day === null ? -99 : x.day); }))); v.appendChild(sp);
+    ui.views.today = function (body, Z) {
+      var v = dk('div', 'kzv'), top = dk('div', 'kzrow'), ctl2 = dk('div', 'kctl'), cm2 = dk('span', 'kcm'); body.appendChild(v);
+      top.appendChild(chipRow(true)); ctl2.appendChild(cm2); stepBtns(ctl2); top.appendChild(ctl2); v.appendChild(top);
+      var f = dk('div', 'kzf'), sp = dk('div', 'kzs kz2'), c1 = dk('div', 'kzc'), c2 = dk('div', 'kzc'), k1 = dk('span', 'kcap', ''), k2 = dk('span', 'kcap', ''), b1 = dk('div', 'kbox'), b2 = dk('div', 'kbox');
+      c1.appendChild(k1); c1.appendChild(b1); c2.appendChild(k2); c2.appendChild(b2); sp.appendChild(c1); sp.appendChild(c2); v.appendChild(f); v.appendChild(sp);
+      function d2() {
+        var q = H.filter(function (z) { return z.t === DESK.sel; })[0], selR = q && q.r; f.textContent = ''; b1.textContent = ''; b2.textContent = ''; if (!selR) return;
+        Z.title.textContent = 'TODAY · ' + selR.t + ' · ' + nameF(selR).toUpperCase(); modeBtns(cm2, selR.t);
+        var g0 = gainOf(selR), sp0 = spOf(selR), N = liveNow(selR), dy = N ? N.day : q.day, pn = N ? N.pnl : (selR.sh && selR.pc ? selR.sh * (selR.fx || 1) * (selR.c - selR.pc) : null);
+        [['TODAY', sgn(dy, 2), dy >= 0 ? 'up' : 'dn'], ['S&P 500 TODAY', sgn(spyDay, 2), 'vi'], ['AHEAD TODAY', dy === null || spyDay === null ? '–' : sgn(dy - spyDay, 2), dy - spyDay >= 0 ? 'gold' : 'dn']].concat(pn === null ? [] : [['TODAY P&L', dmoney(pn), pn >= 0 ? 'up' : 'dn']], [['SINCE ENTRY', sgn(g0, 2), g0 >= 0 ? 'up' : 'dn'], ['S&P 500 SAME DAYS', sgn(sp0, 1), 'vi'], ['AHEAD', sp0 === null ? '–' : sgn(g0 - sp0, 1), g0 - sp0 >= 0 ? 'gold' : 'dn']]).forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); f.appendChild(d); });
+        var cl = closesOf(selR.t) || [], D = DATES, S1 = [];
+        for (var i = 0; i < cl.length; i++) { var dd = D[D.length - cl.length + i]; if (dd && dd >= selR.d && cl[i] !== null && cl[i] !== undefined) S1.push({ d: dd, v: dd === selR.d ? selR.ec : cl[i] }); }
+        if (S1.length && S1[0].d !== selR.d && spyF(selR.d)) S1.unshift({ d: selR.d, v: selR.ec });
+        k1.textContent = selR.t + ' vs S&P 500 SINCE ENTRY · — ' + selR.t + '  — S&P 500';
+        if (S1.length > 1) eqDraw(b1, S1, selR.t); else b1.appendChild(dk('p', 'kmuted', 'Bought today: no history yet'));
+        var live = chartMode(selR.t) === 'L'; k2.textContent = live ? 'TODAY · 5-MINUTE · ' + idOf(selR.t).name : 'DAILY CHART';
+        var x = WM ? { cl: cl } : sxGet(selR.t);
+        if (live) liveSvg(b2, selR, idOf(selR.t)); else if (x && x.cl && x.cl.length >= 6) { var c9 = x.cl.slice(WM ? -Math.max(60, (daysF(selR.d) || 0) + 20) : -120); while (c9.length > 2 && c9[0] === null) c9.shift(); stockSvg(b2, selR, c9); } else b2.appendChild(dk('p', 'kmuted', 'No chart stored'));
+      }
+      ui.sel.push({ f: d2, z: true }); d2();
     };
     ui.views.expo = function (body) {
       var v = dk('div', 'kzv'), b1 = pick('g', 1), w1 = pick('g', -1); body.appendChild(v);
@@ -1507,7 +1542,8 @@
         var selR = ALL.filter(function (r) { return r.t === DESK.sel; })[0]; f.textContent = ''; cb.textContent = ''; if (!selR) return;
         Z.title.textContent = selR.t + ' · ' + nameF(selR).toUpperCase() + (selR.xd ? ' · SOLD' : ''); modeBtns(cm2, selR.t);
         var x = WM ? { cl: closesOf(selR.t) } : sxGet(selR.t), g0 = gainOf(selR), sp0 = spOf(selR), dh = daysF(selR.d, selR.xd || LAST);
-        [['RETURN', sgn(g0, 2), g0 >= 0 ? 'up' : 'dn'], ['S&P 500 SAME DAYS', sgn(sp0, 1), 'vi'], ['AHEAD', sp0 === null ? '–' : sgn(g0 - sp0, 1), g0 - sp0 >= 0 ? 'gold' : 'dn'], ['ENTRY', px(selR.ec), ''], [selR.xd ? 'SOLD AT' : 'LAST', px(selR.xd ? selR.xc : selR.c), ''], ['DAYS HELD', dh === null ? '–' : String(dh), ''], WM ? ['SHARES', selR.sh.toLocaleString('en-US'), ''] : ['TARGET', x && num(x.tp) ? px(x.tp) : '–', ''], WM ? ['VALUE', usd0(selR.sh * selR.fx * selR.c), 'gold'] : ['FAIR VALUE', x && num(x.fv) ? px(x.fv) : '–', '']].forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); f.appendChild(d); });
+        var N = liveNow(selR);
+        (N ? [['LAST', px(N.last), ''], [N.L.refLabel, px(N.ref), ''], ['CHANGE', sgn(N.chg, 2), N.chg >= 0 ? 'up' : 'dn'], ['TODAY P&L', N.pnl === null ? '–' : dmoney(N.pnl), N.pnl >= 0 ? 'up' : 'dn'], ['SESSION', N.L.name, 'cy']] : [['RETURN', sgn(g0, 2), g0 >= 0 ? 'up' : 'dn'], ['S&P 500 SAME DAYS', sgn(sp0, 1), 'vi'], ['AHEAD', sp0 === null ? '–' : sgn(g0 - sp0, 1), g0 - sp0 >= 0 ? 'gold' : 'dn'], ['ENTRY', px(selR.ec), ''], [selR.xd ? 'SOLD AT' : 'LAST', px(selR.xd ? selR.xc : selR.c), ''], ['DAYS HELD', dh === null ? '–' : String(dh), ''], WM ? ['SHARES', selR.sh.toLocaleString('en-US'), ''] : ['TARGET', x && num(x.tp) ? px(x.tp) : '–', ''], WM ? ['VALUE', usd0(selR.sh * selR.fx * selR.c), 'gold'] : ['FAIR VALUE', x && num(x.fv) ? px(x.fv) : '–', '']]).forEach(function (z) { var d = dk('div'); d.appendChild(dk('span', '', z[0])); d.appendChild(dk('b', z[2], z[1])); f.appendChild(d); });
         if (!x || !x.cl || x.cl.length < 6) { cb.appendChild(dk('p', 'kmuted', 'No chart stored')); return; }
         var cl2 = x.cl.slice(WM ? -Math.max(120, (daysF(selR.d) || 0) + 30) : -250); while (cl2.length > 2 && cl2[0] === null) cl2.shift(); if (chartMode(selR.t) === 'L') liveSvg(cb, selR, idOf(selR.t)); else stockSvg(cb, selR, cl2);
       }
