@@ -10,10 +10,15 @@ on:
         description: 'Test only (save nothing)'
         type: boolean
         default: false
+      mode:
+        description: 'official (confirm today) or prep (morning provisional list)'
+        type: string
+        default: official
   schedule:
-    # 15:15 to 16:15 New York; both UTC hours so it works in summer and winter. The script skips runs outside the window.
-    - cron: '15,30,45 19,20 * * 1-5'
-    - cron: '0,15 21 * * 1-5'
+    # Backup only: the live-prices run starts the scans on time (prep after the open, official 30 minutes before the close).
+    # 15:45 to 16:15 New York; both UTC hours so it works in summer and winter.
+    - cron: '45 19,20 * * 1-5'
+    - cron: '0,15 20,21 * * 1-5'
 
 permissions:
   contents: write
@@ -34,7 +39,7 @@ jobs:
         run: |
           now=$(TZ=America/New_York date +%H%M); day=$(TZ=America/New_York date +%F); done=$(node -p "require('./state/scan.json').date")
           if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=yes" >> $GITHUB_OUTPUT
-          elif [ "$now" -ge 1510 ] && [ "$now" -le 1630 ] && [ "$done" != "$day" ]; then echo "run=yes" >> $GITHUB_OUTPUT
+          elif [ "$now" -ge 1540 ] && [ "$now" -le 1630 ] && [ "$done" != "$day" ]; then echo "run=yes" >> $GITHUB_OUTPUT
           else echo "run=no" >> $GITHUB_OUTPUT; echo "outside the window or already done"; fi
       - name: Unlock the scan script
         if: steps.go.outputs.run == 'yes'
@@ -48,6 +53,7 @@ jobs:
         env:
           SCAN_FILE: ${{ runner.temp }}/scan.js
           SCAN_TEST: ${{ (inputs.test || github.event_name == 'push') && '1' || '0' }}
+          SCAN_MODE: ${{ inputs.mode || 'official' }}
         run: |
           npm install --no-save --silent playwright-core@1.49.1
           node scripts/scan.mjs
@@ -56,9 +62,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git -c user.name="scan-bot" -c user.email="scan-bot@users.noreply.github.com" commit -q -am "scan $(TZ=America/New_York date +%F)"
+          git add -A state site
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git -c user.name="scan-bot" -c user.email="scan-bot@users.noreply.github.com" commit -q -m "scan ${{ inputs.mode || 'official' }} $(TZ=America/New_York date +%F)"
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
-          gh workflow run live.yml
       - name: Report test
         if: always() && steps.go.outputs.run == 'yes' && (inputs.test || github.event_name == 'push')
         run: |

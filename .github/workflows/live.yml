@@ -29,11 +29,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          end=$(( $(date +%s) + 20400 )); last=""; chain=1
+          end=$(( $(date +%s) + 20400 )); last=""; chain=1; asked=""
           while [ "$(date +%s)" -lt "$end" ]; do
             # markets are shut from early Saturday (UTC) until Monday
             if [ "$(date -u +%u)" = "7" ] || { [ "$(date -u +%u)" = "6" ] && [ "$(date -u +%H%M)" \> "0115" ]; }; then chain=0; break; fi
             git checkout -q -- . && git clean -fdq && git pull -q --ff-only origin main || true
+            # start the scans on time: a provisional look after the open, the confirming scan 30 minutes before the close
+            ny=$(TZ=America/New_York date +%H%M); nyd=$(TZ=America/New_York date +%F); hr=$(date -u +%H)
+            if [ "$(TZ=America/New_York date +%u)" -le 5 ]; then
+              pd=$(node -p "try{require('./state/prep.json').date}catch(e){''}"); sd=$(node -p "try{require('./state/scan.json').date}catch(e){''}")
+              if [ "$ny" \> "0944" ] && [ "$ny" \< "1500" ] && [ "$pd" != "$nyd" ] && [ "$sd" != "$nyd" ] && [ "$asked" != "p$nyd$hr" ]; then gh workflow run scan.yml -f mode=prep && asked="p$nyd$hr"; fi
+              if [ "$ny" \> "1529" ] && [ "$ny" \< "1700" ] && [ "$sd" != "$nyd" ] && [ "$asked" != "o$nyd$hr" ]; then gh workflow run scan.yml -f mode=official && asked="o$nyd$hr"; fi
+            fi
             if ! node scripts/refresh.mjs; then
               # keep the prices already published
               git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:wl.js > site/wl.js && git show FETCH_HEAD:intraday.js > site/intraday.js || true

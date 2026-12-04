@@ -1423,8 +1423,11 @@
       p.appendChild(l); bs.appendChild(p); zoomable(p, kind);
     }
     var BUYS = d5ok ? TOP.concat(LATE).filter(function (p) { return ageOf(p) === 5 && isHot(r5Of(p)); }) : TOP;
-    orderBox('buy', 'BUY', BUYS.map(function (p) { return { t: p.t, a: p.sec, b: px(p.c), c: 'up' }; }));
-    orderBox('sell', 'SELL', REC.sold.filter(function (r) { return r.xd >= RECENT10; }).map(function (r) { var g0 = gainOf(r); return { t: r.t, a: dm(r.xd).slice(0, 5), b: sgn(g0, 1), c: g0 >= 0 ? 'up' : 'dn' }; }));
+    
+    var nyD = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()), PR = window.PREP && PREP.date === nyD && PREP.date > (SNAP.asof || '') ? PREP : null;
+    if (PR) orderBox('buy', 'PREPARE TO BUY', PR.buy.map(function (it) { return { t: it.t, a: it.a, b: it.b, c: 'gold' }; }));
+    else orderBox('buy', 'BUY', BUYS.map(function (p) { return { t: p.t, a: p.sec, b: px(p.c), c: 'up' }; }));
+    orderBox('sell', 'SELL', (PR ? PR.sell.map(function (it) { return { t: it.t, a: 'PREPARE', b: it.b, c: 'gold' }; }) : []).concat(REC.sold.filter(function (r) { return r.xd >= RECENT10; }).map(function (r) { var g0 = gainOf(r); return { t: r.t, a: dm(r.xd).slice(0, 5), b: sgn(g0, 1), c: g0 >= 0 ? 'up' : 'dn' }; })));
     g.appendChild(bs);
     }
 
@@ -1662,6 +1665,11 @@
     s3.onload = function () { s3.remove(); if (!window.ID || ID.at === was3 || !DESK.ui || $('p-desk').hidden) return; DESK.ui.sel.forEach(function (o) { o.f(); }); };
     s3.onerror = function () { s3.remove(); };
     document.head.appendChild(s3);
+    var s4 = document.createElement('script'), was4 = window.PREP && PREP.at;
+    s4.src = 'prep.js?t=' + Date.now();
+    s4.onload = function () { s4.remove(); if ((window.PREP && PREP.at) === was4) return; if (!DESK.zoom && !$('p-desk').hidden) renderDesk(); else DESK.stale = 1; };
+    s4.onerror = function () { s4.remove(); };
+    document.head.appendChild(s4);
     
     if (window.fetch) fetch('data.js?t=' + Date.now()).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = /'at':'([^']+)'/.exec(t); if (m && SNAP.at && m[1] !== SNAP.at && !DESK.zoom) location.reload(); }).catch(function () {});
   }
