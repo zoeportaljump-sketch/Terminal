@@ -1,0 +1,64 @@
+name: Daily scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test only (save nothing)'
+        type: boolean
+        default: false
+  schedule:
+    # 15:15 to 16:15 New York; both UTC hours so it works in summer and winter. The script skips runs outside the window.
+    - cron: '15,30,45 19,20 * * 1-5'
+    - cron: '0,15 21 * * 1-5'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide
+        id: go
+        run: |
+          now=$(TZ=America/New_York date +%H%M); day=$(TZ=America/New_York date +%F); done=$(node -p "require('./state/scan.json').date")
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=yes" >> $GITHUB_OUTPUT
+          elif [ "$now" -ge 1510 ] && [ "$now" -le 1630 ] && [ "$done" != "$day" ]; then echo "run=yes" >> $GITHUB_OUTPUT
+          else echo "run=no" >> $GITHUB_OUTPUT; echo "outside the window or already done"; fi
+      - name: Unlock the scan script
+        if: steps.go.outputs.run == 'yes'
+        env:
+          SCAN_KEY: ${{ secrets.SCAN_KEY }}
+        run: |
+          if [ -z "$SCAN_KEY" ]; then echo "::error::SCAN_KEY secret is missing"; exit 1; fi
+          node -e "const c=require('crypto'),fs=require('fs'),b=Buffer.from(fs.readFileSync('private/scan.enc','utf8'),'base64'),d=c.createDecipheriv('aes-256-gcm',Buffer.from(process.env.SCAN_KEY,'base64'),b.subarray(0,12));d.setAuthTag(b.subarray(12,28));fs.writeFileSync(process.env.RUNNER_TEMP+'/scan.js',Buffer.concat([d.update(b.subarray(28)),d.final()]))"
+      - name: Scan
+        if: steps.go.outputs.run == 'yes'
+        env:
+          SCAN_FILE: ${{ runner.temp }}/scan.js
+          SCAN_TEST: ${{ inputs.test && '1' || '0' }}
+        run: |
+          npm install --no-save --silent playwright-core@1.49.1
+          node scripts/scan.mjs
+      - name: Save
+        if: steps.go.outputs.run == 'yes' && !inputs.test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c user.name="scan-bot" -c user.email="scan-bot@users.noreply.github.com" commit -q -am "scan $(TZ=America/New_York date +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+          gh workflow run live.yml
+      - name: Report test
+        if: steps.go.outputs.run == 'yes' && inputs.test
+        run: |
+          cd out && git init -q -b scan-test && git add test.json
+          git -c user.name="scan-bot" -c user.email="scan-bot@users.noreply.github.com" commit -q -m test
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scan-test

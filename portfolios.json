@@ -1,0 +1,28 @@
+[
+  { "id": "watchlist", "name": "Strategy 1", "positions": [
+    {"yahoo": "2388.HK", "symbol": "2388:HK", "name": "BOC Hong Kong", "shares": 5000, "cost": 37.89, "ccy": "HKD", "bought": "2025-12-18", "mcap": 491850000000.0, "mcapAt": 46.52},
+    {"yahoo": "0700.HK", "symbol": "700:HK", "name": "Tencent", "shares": 1700, "cost": 565.16, "ccy": "HKD", "bought": "2026-03-17", "mcap": 3110000000000.0, "mcapAt": 341.8},
+    {"yahoo": "AMZN", "symbol": "AMZN:US", "name": "Amazon", "shares": 20, "cost": 228.78, "ccy": "USD", "bought": "2026-07-29", "mcap": 2800000000000.0, "mcapAt": 258.78},
+    {"yahoo": "GLW", "symbol": "GLW:US", "name": "Corning", "shares": 100, "cost": 144.14, "ccy": "USD", "bought": "2026-09-02", "mcap": 103050000000.0, "mcapAt": 119.63},
+    {"yahoo": "GOOGL", "symbol": "GOOGL:US", "name": "Alphabet", "shares": 10, "cost": 267.99, "ccy": "USD", "bought": "2025-10-29", "mcap": 3560000000000.0, "mcapAt": 291.71},
+    {"yahoo": "IBKR", "symbol": "IBKR:US", "name": "Interactive Brokers", "shares": 15, "cost": 91.38, "ccy": "USD", "bought": "2026-06-12", "mcap": 131750000000.0, "mcapAt": 77.15},
+    {"yahoo": "MSFT", "symbol": "MSFT:US", "name": "Microsoft", "shares": 60, "cost": 408.92, "ccy": "USD", "bought": "2026-06-09", "mcap": 3470000000000.0, "mcapAt": 467.11},
+    {"yahoo": "MU", "symbol": "MU:US", "name": "Micron", "shares": 3, "cost": 719.47, "ccy": "USD", "bought": "2026-11-16", "mcap": 974920000000.0, "mcapAt": 761.1},
+    {"yahoo": "NVDA", "symbol": "NVDA:US", "name": "Nvidia", "shares": 10, "cost": 171.03, "ccy": "USD", "bought": "2026-03-31", "mcap": 3630000000000.0, "mcapAt": 150.57},
+    {"yahoo": "PLTR", "symbol": "PLTR:US", "name": "Palantir", "shares": 50, "cost": 150.24, "ccy": "USD", "bought": "2026-08-04", "mcap": 437890000000.0, "mcapAt": 181.77},
+    {"yahoo": "SKHY", "symbol": "SKHY:US", "name": "SK Hynix", "shares": 70, "cost": 149.01, "ccy": "USD", "bought": "2026-11-04", "mcap": 992490000000.0, "mcapAt": 140.42},
+    {"yahoo": "SNDK", "symbol": "SNDK:US", "name": "Sandisk", "shares": 24, "cost": 106.88, "ccy": "USD", "bought": "2026-11-13", "mcap": 115110000000.0, "mcapAt": 101.12},
+    {"yahoo": "SPCX", "symbol": "SPCX:US", "name": "SpaceX", "shares": 70, "cost": 128.14, "ccy": "USD", "bought": "2026-06-12", "mcap": 1880000000000.0, "mcapAt": 138.74},
+    {"yahoo": "TSLA", "symbol": "TSLA:US", "name": "Tesla", "shares": 10, "cost": 275.4, "ccy": "USD", "bought": "2025-06-05", "mcap": 1680000000000.0, "mcapAt": 424.76}
+  ] },
+  { "id": "strategy2", "name": "Strategy 2", "positions": [
+    {"yahoo": "SPCX", "symbol": "SPCX:US", "name": "SpaceX", "shares": 20, "cost": 128.91, "ccy": "USD", "bought": "2026-11-24", "mcap": 1880000000000.0, "mcapAt": 138.74},
+    {"yahoo": "SNDK", "symbol": "SNDK:US", "name": "Sandisk", "shares": 20, "cost": 79.71, "ccy": "USD", "bought": "2026-11-27", "mcap": 115110000000.0, "mcapAt": 101.12},
+    {"yahoo": "SKHY", "symbol": "SKHY:US", "name": "SK Hynix", "shares": 18, "cost": 103.08, "ccy": "USD", "bought": "2026-11-25", "mcap": 992490000000.0, "mcapAt": 140.42},
+    {"yahoo": "NVDA", "symbol": "NVDA:US", "name": "Nvidia", "shares": 10, "cost": 127.66, "ccy": "USD", "bought": "2026-11-20", "mcap": 3630000000000.0, "mcapAt": 150.57},
+    {"yahoo": "MRVL", "symbol": "MRVL:US", "name": "Marvell", "shares": 10, "cost": 144.51, "ccy": "USD", "bought": "2026-11-23"},
+    {"yahoo": "KO", "symbol": "KO:US", "name": "Coca-Cola", "shares": 10, "cost": 96.24, "ccy": "USD", "bought": "2026-11-30"},
+    {"yahoo": "CVS", "symbol": "CVS:US", "name": "CVS Health", "shares": 12, "cost": 88.4, "ccy": "USD", "bought": "2026-11-16"},
+    {"yahoo": "BA", "symbol": "BA:US", "name": "Boeing", "shares": 10, "cost": 163.56, "ccy": "USD", "bought": "2026-11-25"}
+  ] }
+]

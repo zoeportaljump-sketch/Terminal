@@ -1,0 +1,41 @@
+name: Live prices
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Every 5 minutes on weekdays (UTC): Hong Kong session, US pre-market, regular session and after hours.
+    - cron: '*/5 * * * 1-5'
+    # Friday's US after-hours session runs into Saturday UTC
+    - cron: '*/5 0 * * 6'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch prices
+        run: |
+          if ! node scripts/refresh.mjs; then
+            # keep the prices already published
+            git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:wl.js > site/wl.js || true
+          fi
+      - name: Publish site
+        run: |
+          cd site
+          touch .nojekyll
+          # a changed file gets a new address, so browsers never show an old copy
+          for f in *.js; do sed -i "s/src=\"$f\"/src=\"$f?v=$(md5sum "$f" | cut -c1-8)\"/" index.html; done
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="live-bot" -c user.email="live-bot@users.noreply.github.com" commit -q -m "site $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
