@@ -1056,9 +1056,20 @@
       rtSend(1, new Uint8Array(pbF(1, pbF(4, md5(key)).concat(pbF(6, 'JavaScript'))))).then(function (r) {
         if (r.error || (pbR(r.body)[1] || [1])[0] !== 0) { rtStop('wrong key'); renderDesk(); return; }
         var secs = [], list = []; Object.keys(RT.codes).forEach(function (k) { var a = k.split(':'), sb = pbF(1, +a[0]).concat(pbF(2, a[1])); secs = secs.concat(pbF(1, sb)); list.push(sb); });
-        return rtSend(3001, new Uint8Array(pbF(1, secs.concat(pbF(2, 1), pbF(3, true), pbF(4, true), pbF(6, true))))).then(function (r2) {
-          var rr = pbR(r2.body); if (r2.error || (rr[1] || [1])[0] !== 0) { RT.state = 'no quote right'; RT.msg = rr[2] ? new TextDecoder().decode(rr[2][0]) : ''; } else RT.state = 'live';
-          return rtSend(3004, new Uint8Array(pbF(1, secs))).then(function (r3) { if (!r3.error) rtQuotes(r3.body); renderDesk(); });
+        
+        var keys = Object.keys(RT.codes), good = []; RT.bad = []; RT.msg = '';
+        function subOne(i) {
+          if (i >= keys.length) return Promise.resolve();
+          var a = keys[i].split(':'), sb = pbF(1, +a[0]).concat(pbF(2, a[1]));
+          return rtSend(3001, new Uint8Array(pbF(1, pbF(1, sb).concat(pbF(2, 1), pbF(3, true), pbF(4, true), pbF(6, true))))).then(function (r2) {
+            var rr = pbR(r2.body); if (r2.error || (rr[1] || [1])[0] !== 0) { RT.bad.push(RT.codes[keys[i]]); if (!RT.msg && rr[2]) RT.msg = new TextDecoder().decode(rr[2][0]); } else good.push(sb);
+          }, function () { RT.bad.push(RT.codes[keys[i]]); }).then(function () { return subOne(i + 1); });
+        }
+        return subOne(0).then(function () {
+          RT.state = good.length ? 'live' : 'no quote right'; if (RT.msg) console.warn('Quote gateway: ' + RT.msg + ' (' + RT.bad.join(', ') + ')');
+          if (!good.length) { renderDesk(); return; }
+          var gs = []; good.forEach(function (sb) { gs = gs.concat(pbF(1, sb)); });
+          return rtSend(3004, new Uint8Array(pbF(1, gs))).then(function (r3) { if (!r3.error) rtQuotes(r3.body); renderDesk(); });
         });
       }).catch(function () { RT.state = 'no answer'; renderDesk(); });
     };
@@ -1071,7 +1082,7 @@
   function rtApply() {
     if (!RT.on) return; (window.WLS || []).forEach(function (W) { var ch = 0; W.pos.forEach(function (p) { var q = RT.q[p.s.split(':')[0]]; if (q && (p.px !== q.px || (q.pc && p.pc !== q.pc))) { p.px = q.px; if (q.pc) p.pc = q.pc; ch = 1; } }); if (ch) delete W._m; });
   }
-  function rtLabel() { return RT.state === 'live' ? 'REALTIME' + (RT.at ? ' · ' + new Date(RT.at).toLocaleTimeString('en-GB') : ' · WAITING FOR TICKS') : 'REALTIME · ' + RT.state.toUpperCase(); }
+  function rtLabel() { return RT.state === 'live' ? 'REALTIME' + (RT.at ? ' · ' + new Date(RT.at).toLocaleTimeString('en-GB') : ' · WAITING FOR TICKS') + (RT.bad && RT.bad.length ? ' · ' + RT.bad.length + ' DELAYED' : '') : 'REALTIME · ' + RT.state.toUpperCase(); }
   
   var SESS = {
     US: { tz: 'America/New_York', from: 240, P: { name: 'PRE', n: 66, ticks: [[0, '4:00'], [18, '5:30'], [36, '7:00'], [54, '8:30']] }, R: { name: 'OPEN', n: 78, ticks: [[0, '9:30'], [18, '11:00'], [36, '12:30'], [54, '14:00'], [72, '15:30']] }, A: { name: 'POST', n: 48, ticks: [[0, '16:00'], [12, '17:00'], [24, '18:00'], [36, '19:00'], [48, '20:00']] } },
@@ -1447,7 +1458,7 @@
     var later = [];
 
     
-    var w = kp('ACCOUNT', RT.on ? rtLabel() : 'LIVE' + (updAt() ? ' · ' + updAt().split(' · ')[0] : ''), 'ka'); w._t.className = 'kpt box kstat' + (RT.on ? (RT.state === 'live' ? ' rt' : ' rtw') : '');
+    var w = kp('ACCOUNT', RT.on ? rtLabel() : 'LIVE' + (updAt() ? ' · ' + updAt().split(' · ')[0] : ''), 'ka'); w._t.className = 'kpt box kstat' + (RT.on ? (RT.state === 'live' ? ' rt' : ' rtw') : ''); if (RT.on && RT.bad && RT.bad.length) w._t.title = 'No real-time quote right for ' + RT.bad.join(', ') + (RT.msg ? ' (' + RT.msg + ')' : '') + '; these use the 5-minute prices';
     var big = dk('div', 'kbig ' + (last && last.v >= CAP0 ? 'up' : 'dn') + (dCur().k !== 1 ? ' long' : ''));
     if (last) { var cc = cents(last.v); big.appendChild(document.createTextNode(cc.a)); big.appendChild(dk('small', '', cc.b)); } else big.textContent = 'loading…';
     w.appendChild(big);
@@ -1860,7 +1871,7 @@
   TABS.forEach(function (k) { $('tab-' + k).addEventListener('click', function () { show(k); try { history.replaceState(null, '', '#' + k); } catch (e) {} }); });
   window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
 
-  $('stamp').textContent = 'Last update: ' + (SNAP.at ? new Date(SNAP.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : dm(SNAP.asof));
+  $('stamp').textContent = 'Last scan: ' + (SNAP.at ? new Date(SNAP.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : dm(SNAP.asof));
   if (!NEW) { var m0 = $('msg'); m0.hidden = false; m0.textContent = ''; }
   renderPicks(); show(location.hash.slice(1) || 'pl');
   function setMkt(m) { var ix = m === 'ix'; put('srd-mkt', ix ? 'ix' : 'stocks'); Array.prototype.forEach.call($('mkt').children, function (b) { b.setAttribute('aria-pressed', (b.dataset.m === 'ix') === ix); }); document.querySelector('.tabs').hidden = ix; $('p-ix').hidden = !ix; if (ix) TABS.forEach(function (k) { $('p-' + k).hidden = true; }); else show(get('srd-tab', 'picks')); }
